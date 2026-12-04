@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using DMZ.Legacy.LoginScreen;
+using Unity.Services.Authentication;
 using Zenject;
 using Debug = DMZ.DebugSystem.DMZLogger;
 
@@ -18,6 +19,7 @@ namespace Chang.Services
         private readonly MainScreenBus _mainScreenBus;
         private readonly LogInController _logInController;
         private readonly CancellationTokenSource _cts = new();
+        private bool _isPlayerDataErased;
 
         [Inject]
         public AuthorizationService(LogInController logInController, MainScreenBus mainScreenBus)
@@ -40,7 +42,11 @@ namespace Chang.Services
 
         public void SetAccountDeleteHandlers(Func<Task> beforeAccountDelete, Action accountDeleted)
         {
-            _logInController.BeforeAccountDelete = beforeAccountDelete;
+            _logInController.BeforeAccountDelete = async () =>
+            {
+                await beforeAccountDelete();
+                _isPlayerDataErased = true;
+            };
             _logInController.AccountDeleted = accountDeleted;
         }
 
@@ -76,7 +82,27 @@ namespace Chang.Services
         private void OnLogOutClicked()
         {
             Debug.Log("OnLogOutClicked: the account view is shown");
-            _logInController.LogOutAsync().AsUniTask().Forget();
+            ShowAccountViewAsync().Forget();
+        }
+
+        private async UniTaskVoid ShowAccountViewAsync()
+        {
+            try
+            {
+                await _logInController.LogOutAsync();
+            }
+            catch (Exception e) when (e is OperationCanceledException or TaskCanceledException)
+            {
+                return;
+            }
+
+            bool isErased = _isPlayerDataErased;
+            _isPlayerDataErased = false;
+            if (isErased && AuthenticationService.Instance.IsSignedIn)
+            {
+                Debug.Log("The player data was erased but the account still exists: reload");
+                RequestAuthentication();
+            }
         }
 
         private void OnLogInAccountSwitched()

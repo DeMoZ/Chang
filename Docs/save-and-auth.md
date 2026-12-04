@@ -58,7 +58,12 @@ so the game removes the data itself, in this order:
 2. the account: `AuthenticationService.Instance.DeleteAccountAsync()`;
 3. the local copy: `LogInController.AccountDeleted` → `PrefsDataProvider.Clear()` and `DeletePendingGuestData()`.
 
-If listing or overwriting fails (offline, service error), the error is shown and nothing is deleted. A player without keys skips the cloud step.
+If listing or overwriting fails (offline, service error), the error is shown and the account is not deleted; an overwrite sent in several
+parts (more than 20 keys) may already have emptied some keys. A player without keys skips the cloud step.
+
+Once the overwrite succeeded, `ProfileService.ResetPlayerData` resets the profile and progress in memory and clears the local copy at once.
+If the account deletion then fails, the error is shown, and when the account view is closed `AuthorizationService` reloads the game
+(`RequestAuthentication`: reboot, then the lobby load) and it shows the empty profile; nothing old is saved back.
 Only the current environment's Cloud Save data is erased. A guest's leftover anonymous account (after it switched to another account) can't be reached from the game;
 it is deleted on request in the Unity Dashboard (Player Management). The privacy policy's `#delete` section promises this behaviour.
 
