@@ -182,6 +182,21 @@ namespace Chang.Services.DataProvider
             }
         }
 
+        public async UniTask DeleteAllAsync(CancellationToken ct)
+        {
+            if (!CheckSession())
+            {
+                throw new InvalidOperationException("The player is not signed in.");
+            }
+
+            await RequestAsync(async () =>
+            {
+                await CloudSaveService.Instance.Data.Player.DeleteAllAsync();
+                return true;
+            }, ct);
+            Debug.Log("DeleteAllAsync: all player keys deleted.");
+        }
+
         private T Extract<T>(Dictionary<string, Item> items, string key) where T : class
         {
             if (!items.TryGetValue(key, out Item item))

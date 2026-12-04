@@ -38,6 +38,13 @@ namespace Chang.Services
             _prefsDataProvider = new PrefsDataProvider();
             _unityCloudDataProvider = new UnityCloudDataProvider(errorHandler, authorizationService.RequestAuthentication);
             authorizationService.SetGuestUpgradeHandlers(KeepGuestDataForMergeAsync, DropPendingGuestData);
+            authorizationService.SetAccountDeleteHandlers(
+                () => _unityCloudDataProvider.DeleteAllAsync(_cts.Token).AsTask(),
+                () =>
+                {
+                    _prefsDataProvider.Clear();
+                    _prefsDataProvider.DeletePendingGuestData();
+                });
         }
 
         public void Dispose()

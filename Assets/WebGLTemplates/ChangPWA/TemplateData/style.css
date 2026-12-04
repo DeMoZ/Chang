@@ -35,4 +35,8 @@ body { padding: 0; margin: 0; background: var(--rice-paper) }
 #unity-progress-bar-full { width: 0%; height: 100%; border-radius: inherit; background: var(--temple-gold) }
 #unity-percent { position: absolute; left: 50%; bottom: calc(var(--u) * 338); transform: translate(-50%, 50%); font: 600 calc(var(--u) * 22)/1 "Chang Prompt", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink-2) }
 
+#unity-privacy { position: absolute; left: 50%; bottom: calc(var(--u) * 60); transform: translateX(-50%); display: inline-flex; align-items: center; min-height: 44px; font: 400 max(14px, calc(var(--u) * 20))/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink-2); text-decoration: underline; white-space: nowrap }
+#unity-privacy:focus-visible { outline: 3px solid var(--temple-gold); outline-offset: 3px }
+#unity-loading-bar.unity-loading #unity-privacy { display: none }
+
 #unity-warning { position: absolute; left: 50%; top: 5%; transform: translate(-50%); background: white; padding: 10px; display: none }

@@ -38,6 +38,12 @@ namespace Chang.Services
             _logInController.AccountSwitchFailed = accountSwitchFailed;
         }
 
+        public void SetAccountDeleteHandlers(Func<Task> beforeAccountDelete, Action accountDeleted)
+        {
+            _logInController.BeforeAccountDelete = beforeAccountDelete;
+            _logInController.AccountDeleted = accountDeleted;
+        }
+
         public void Dispose()
         {
             _cts?.Cancel();
@@ -48,6 +54,8 @@ namespace Chang.Services
             _logInController.OnAccountSwitched -= OnLogInAccountSwitched;
             _logInController.BeforeAccountSwitch = null;
             _logInController.AccountSwitchFailed = null;
+            _logInController.BeforeAccountDelete = null;
+            _logInController.AccountDeleted = null;
         }
 
         public async UniTask AuthenticateAsync()
