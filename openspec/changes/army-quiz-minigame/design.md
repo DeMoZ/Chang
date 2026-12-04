@@ -1,330 +1,476 @@
 # Design
 
+This change is split across three repositories. Each part says where it lives:
+
+- **Part A — Chang (this repo): the host.** Games tab, game catalog and loading, the SDK host implementation (save slot, question service with the compact question panel, entitlements with a dev unlock, localization, audio, theme), and Myth Army as a package dependency. Spec: `specs/games-host/spec.md`.
+- **Part B — `DeMoZ/ChangGamesSdk`: the minigame SDK.** A small UPM package with the contract between the host and a game, plus a fake host for standalone development. Spec: `specs/games-sdk/spec.md`.
+- **Part C — `DeMoZ/MythArmy`: the game.** Its own Unity project and UPM package: data-oriented battle (custom ECS), batched rendering, units, enemies, waves, run and permanent progression, achievements, paywall UI. Spec: `specs/myth-army/spec.md`.
+
+Parts B and C are planned here because their repos do not exist yet. At bootstrap (tasks.md §0) each repo gets its own OpenSpec, seeded with its part of this plan; from then on that repo's change is where its tasks are ticked. Before this change is archived in Chang, `specs/games-sdk/` and `specs/myth-army/` are deleted from it (they live on in their repos), so Chang's `openspec/specs/` only gets `games-host`.
+
 ## Context
 
 See proposal.md for the why. What exists and shapes the approach (paths from `Assets/Project/Scripts/`):
 
-- **Flow.** `Game/FSM/GameFSM.cs` has two states, `LobbyState` and `PagesState` (`StateType` in `Game/FSM/FSMEnums.cs`). States are created with `new` and injected with `DiContainer.Inject`. `LobbyState.Enter` reloads the stored data behind a loading popup every time it is entered. `LobbyController` remembers the current tab (`MainTabType`), so coming back to the lobby reopens the same tab.
-- **Tabs.** `MainTabType` (`ProjectEnums.cs`: `None, Vocabulary, Sentences, Repetition, Profile`); `MainUiView` has one `TabToggle` per tab and a `DesignStates` look per tab (`TabBar` variants Words, Sentences, Repeat, Profile). The tab bar is built by `Editor/DesignSystem/DesignViewsBuilder.Screens.cs` from the Penpot component `TabBar/Words` (4 tab frames, label width = bar width / 4).
-- **Question pages.** `PagesState` runs a `Lesson` through `PagesFSM` with full-screen pages (`SelectWordView`, `SentenceSelectWordView`, generated from Penpot) and the overlay (`GameOverlayController`: Check, Continue, Return, Hint). It inserts a Demonstration page for words with no log or mark < 1, writes logs (`ProfileService.AddVocabularyLog` / `AddSentenceLog`, `needIncrement = !hint`), re-queues wrong answers and saves with `SaveProgressAsync` after every answer.
-- **Sentence preparation** is private in `PagesState`: `InitSentenceQuest` (hides every `SentenceWord` with `DisplayIndex <= mark`), `InitSentence` (Replaceable and Gender modifiers), `AddAlternativeMixWords` (mark ≥ 5), `GetSectionWordKeys`. The sentence answer check is in `SentenceSelectWordState.GetResult` (compare by spelling, a list of wrong `WordResult`s). Content today: 29 Thai sentences with 2 (1), 3 (10), 4 (14), 5 (3) and 6 (1) words, so 18 sentences have ≥ 4 words.
-- **Presentation by mark.** `WordHelper.GetQuestInTranslation(mark)` (direction of a Select Word question) and `GetShowPhonetics(mark < 7)` (transliteration).
-- **Content loading.** `PagesContentProvider.PreloadWordsContentAsync(words, nativeLanguage, progress, ct)` downloads and loads the images and sounds of words; `GetCachedAudioClip`, `Dispose` releases everything. `PagesSoundController` plays clips.
-- **Picking played content.** `Services/RepetitionService.cs` (due first, weighted by priority) and `Services/RepetitionLessonBuilder.cs` (Select Word questions with 5 mix words from the lesson, the section and the played words).
-- **Saves.** `Profile/ProfileData.cs` is saved by `ProfileService.SaveProfileDataAsync` to PlayerPrefs and Unity Cloud Save under one key; `Profile/PlayerDataMerge.MergeProfile` merges a guest profile into an account. Word/sentence progress is per learn language.
-- **UI.** uGUI, Controller + View (`Docs/architecture.md`), views are prefab variants of Penpot screens built by `Editor/DesignSystem/DesignViewsBuilder*.cs` (`Docs/ui-design-system.md`). Built-in render pipeline. Configs are ScriptableObjects in `Assets/Project/Resources` bound with `FromScriptableObjectResource` (`RepetitionConfig`).
-- **Tests.** None: everything is in `Assembly-CSharp`, no `.asmdef`; `com.unity.test-framework` 1.6.0 is installed. Assembly definitions cannot reference `Assembly-CSharp`.
+- **Engine and rendering.** Unity `6000.3.12f1` (`ProjectSettings/ProjectVersion.txt`). **Built-in Render Pipeline** (`m_CustomRenderPipeline: {fileID: 0}` in `GraphicsSettings.asset` and every quality level). uGUI with Screen Space – Overlay canvases. WebGL: IL2CPP, `webGLThreadsSupport: 0` (no threads), memory growth on. No Entities, Burst, Collections or Mathematics package in `Packages/manifest.json`.
+- **Packages and modules today.** UPM git dependencies are already used (`com.cysharp.unitask`, Tri-Inspector); `ChangExternal` and `DMZ.Legacy.LoginScreen` are git submodules under `Assets/`. Everything of the app is in `Assembly-CSharp`; there is no `.asmdef`; `com.unity.test-framework` 1.6.0 is installed.
+- **Flow.** `Game/FSM/GameFSM.cs` has `LobbyState` and `PagesState` (`StateType` in `Game/FSM/FSMEnums.cs`), created with `new` and injected with `DiContainer.Inject`. `LobbyState.Enter` reloads stored data behind a loading popup. `LobbyController` remembers the current tab (`MainTabType`).
+- **Tabs.** `MainTabType` (`ProjectEnums.cs`: `None, Vocabulary, Sentences, Repetition, Profile`); `MainUiView` has one `TabToggle` per tab and a `DesignStates` look per tab (`TabBar` variants). The tab bar is built by `Editor/DesignSystem/DesignViewsBuilder.Screens.cs` from the Penpot component `TabBar/Words` (4 tabs, label width = bar width / 4).
+- **Question pages.** `PagesState` runs a `Lesson` through `PagesFSM` with full-screen pages (`SelectWordView`, `SentenceSelectWordView`) and `GameOverlayController` (Check, Continue, Return, Hint). It inserts a Demonstration page for words with no log or mark < 1, writes logs (`ProfileService.AddVocabularyLog` / `AddSentenceLog`, `needIncrement = !hint`), and saves with `SaveProgressAsync` after every answer.
+- **Sentence preparation** is private in `PagesState` (`InitSentenceQuest`, `InitSentence`, `AddAlternativeMixWords`, `GetSectionWordKeys`); the sentence check is `SentenceSelectWordState.GetResult`. Content: 29 Thai sentences with 2 (1), 3 (10), 4 (14), 5 (3) and 6 (1) words.
+- **Presentation by mark.** `WordHelper.GetQuestInTranslation(mark)` and `GetShowPhonetics(mark < 7)`.
+- **Content.** `PagesContentProvider.PreloadWordsContentAsync` loads word images and sounds through Addressables (Unity CCD); `PagesSoundController` plays clips. `RepetitionService` picks due content; `RepetitionLessonBuilder` builds Select Word questions with mix words.
+- **Saves.** `Profile/ProfileData.cs` is saved by `ProfileService.SaveProfileDataAsync` to PlayerPrefs and Unity Cloud Save; `Profile/PlayerDataMerge.MergeProfile` merges a guest profile into an account. Google sign-in on WebGL and Android exists (#126), with a popup flow on the web.
+- **UI.** Controller + View (`Docs/architecture.md`), views are prefab variants of Penpot screens built by `Editor/DesignSystem/DesignViewsBuilder*.cs`. Configs are ScriptableObjects in `Assets/Project/Resources` bound with `FromScriptableObjectResource`.
+- **Platforms.** WebGL (main; Cloudflare Pages), Android, iOS, Telegram (the WebGL build as a Mini App). No store purchases exist anywhere yet.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- One minigame, entered from a new Games tab, whose battle never pauses for a question.
-- Questions follow the lesson exercises (same check, same logs and marks), in a compact panel over the bottom half.
-- A battle core that is plain C#, deterministic and covered by EditMode tests.
-- Smooth on WebGL on a mid phone: bounded body counts, pooled sprites, one cheap canvas for the field.
+- Minigames are developed in their own repos and Unity projects, run standalone with a fake host, and plug into Chang as packages that read the player's account data through a small contract.
+- One minigame, Myth Army, whose battle never pauses for a question and shows thousands of bodies smoothly on WebGL on a mid phone.
+- Questions follow the lesson exercises (same check, same logs and marks), asked by the host in a compact panel.
+- A roguelite loop: run progress from answers, permanent progress from restarts and achievements, a 100-level free cap with a one-time unlock.
+- Deterministic, plain C# cores (battle, run/meta, host rules) covered by EditMode tests.
 
 **Non-Goals:**
-- A generic minigame framework. Names stay `ArmyQuiz*`; the Games tab is a plain list a second game can join.
-- Balance perfection: the numbers live in a config asset and are tuned by playing.
-- Rewriting `PagesState` or the full-screen pages. They only lose the sentence preparation and the sentence check to shared classes, with no behaviour change.
-- Monetization (see the last section).
+- Runtime code download or hot-update of games (see A1). A new game version ships with a Chang app build.
+- Real payment providers (follow-up, see A6); an in-game currency; ads.
+- A design-system builder shared with games: the game builds its own prefabs from the shared Penpot designs.
+- Balance perfection: numbers live in the game's config asset and are tuned by playing.
 
-## Decisions
+---
 
-### 1. A new GameFSM state, the question stays inside it
+## Part A — Chang: the host
 
-`StateType.ArmyQuiz` (appended) → `Game/FSM/GameFSMStates/ArmyQuizState.cs`, created and injected in `GameFSM` like the other two.
+### A1. Separate projects: options and choice
 
-```mermaid
-stateDiagram-v2
-    Lobby --> ArmyQuiz: Word Army card (Games tab)
-    ArmyQuiz --> Lobby: Back
-    state ArmyQuiz {
-        Battle --> Question: Answer button
-        Question --> Question: Continue after a wrong answer (new question, same tier)
-        Question --> Battle: Continue after a correct answer / close
-        Battle --> Result: level cleared / school fell
-        Question --> Result: closed after the level ended
-        Result --> Battle: panel button
-    }
-```
+The constraint: IL2CPP (all four platforms, WebGL included) compiles all C# ahead of time into the player, so code cannot be loaded at runtime from a downloaded file. A game's code must be in Chang's build; only its assets can be downloaded later.
 
-- `ArmyQuizState.Enter` → `ArmyQuizController.Enter()` (normalize progress, start the current level, show the view). Back → `ArmyQuizController.Exit()` (flush the pending save, dispose the question content, hide the view) → `StateType.Lobby`; the lobby reopens the Games tab.
-- The battle ticks from the view's `Update` all the time the screen is shown; the question panel is part of the same screen, so the battle keeps running (spec "Battle keeps running").
-- *Alternative (the previous plan):* a round trip through `PagesState` for each question. Rejected now: it pauses the battle and opens a full-screen page, both against the owner's decisions.
-
-### 2. The Games tab
-
-- `MainTabType.Games` is appended (after `Profile`; the tab order on screen is Words, Sentences, Repeat, Games, Profile).
-- New `Game/MainTabs/GamesScreen/GamesController.cs : IViewController` and `GamesView.cs`, plus `GameCardItem.cs` (icon, title, description, Demo label, `DesignStates` Available / Locked, reason text, button). The view holds a `ScrollRect` list; the controller fills it with one card for now (Word Army: `ArmyQuizQuestionBuilder.HasContent(1)` → available, else locked with `ArmyQuiz.Card.Locked`; Demo label when `ArmyQuizConfig.DemoMaxLevel > 0`). No catalog class: a second game adds its own card in the controller.
-- `LobbyController.Init(onExitState, onArmyQuiz)` gets `GamesController`, adds the tab to `OnToggleSelectedAsync`; `LobbyState` returns `StateType.ArmyQuiz` from `onArmyQuiz`. `MainUiView` gets `gamesToggle`, `EnableToggleType` / `ShowTab` / `ShowSelectedTab` cases (`"Games"`).
-- Penpot: the `TabBar` component gets a fifth tab `Tab / Games` (icon `icon / games`) and a fifth variant `TabBar/Games`; the builder adds `Tab("Games", "Lobby.Tab.Games")`, the state name `"Games"`, and divides the label width by 5.
-
-### 3. The question panel: compact exercises
-
-A question opens in `ArmyQuestionPanelView` in place of the Army area (bottom half, below the base HP bar). It reuses the design system items of the lesson pages (`Items/OptionToggle` for options, `Items/ChipToggle` / `ChipFixedToggle` for sentence chips, `PlayStopButton`), in a smaller layout drawn in Penpot.
-
-- **Layout.** Header row: question kind text ("Pick the translation"…), sound button, close ✕. Body: Select Word = prompt (Thai word with optional transliteration, or the translation, or nothing for audio-only) + options in a 2-column grid; Build Sentence = translation line (hidden on audio-only) + the display sequence (wrapping flow) + the choice chips. Footer: Check button; after Check the footer is the feedback bar (`ArmyFeedbackBar` Correct / Wrong: the right answer as Thai + translation) with Continue. No picture (no room in half a screen; one less download). No Hint button anywhere.
-- **Flow** (`ArmyQuestionController`, plain class bound in `GameInstaller`):
-  1. `Open(tier)`: show the panel with a small "loading" state; `ArmyQuizQuestionBuilder.TryBuild(tier, out ArmyQuestion)`; a new `PagesContentProvider` preloads the question's words (no popup; the battle runs); then the panel shows the question and plays its sound once, as the lesson pages do (on tiers 3 and 8 the sound is the whole prompt; the sound button replays it).
-  2. Select Word: tapping an option selects it (one at a time, the `ToggleGroup` of the pages) and enables Check. Build Sentence: tapping a choice chip puts it into the first empty place; tapping a placed chip returns it; Check is enabled when no empty place is left (the same moves as `SentenceSelectWordState.OnToggleValueChanged`, without the highlighted-place feature).
-  3. Check: the result is computed (Select Word: option key == correct key; Build Sentence: `SentenceAnswerChecker.Check`); logs are written exactly as `PagesState` does with `needIncrement = true` (§4); `ProfileService.SaveProgressAsync`; then `onAnswer(tier, isCorrect)` tells `ArmyQuizController`, which upgrades the unit and heals or damages the base at once (§8). The option / chip states show right and wrong (`CToggle` states).
-  4. Continue: correct → close the panel; wrong → `Open(tier)` again, so a new question of the same tier is shown (the builder skips the key just asked when there is another candidate). Close ✕ before Check closes without any change; after Check it acts as Continue but closes in both cases.
-  5. On close the question's `PagesContentProvider` is disposed (one provider per question: no leaks, small assets, Addressables keep the bundles cached).
-- **Blur.** When the panel opens, one snapshot of the screen is taken at the end of the frame (`ScreenCapture.CaptureScreenshotIntoRenderTexture`), downsampled ×4 and blurred with two passes of a small UI blur shader (`Assets/Project/UI/Shaders/UIBlur.shader`, 5-tap Gaussian, referenced by a material in `Resources` so it is in the build), and shown in a `RawImage` under the panel, cropped to the Army rect with `uvRect` (flip `uvRect` when `SystemInfo.graphicsUVStartsAtTop`). A scrim with the design's overlay color lies on top. Cost: one capture and three small blits per opening, nothing per frame. If the capture fails, only the scrim is shown. The battle field above stays live and sharp. *Alternatives:* a live blur (grab pass every frame) — costly on WebGL phones; a plain dim — kept as the fallback.
-- **Level end during a question.** The result panel is shown only after the question panel closes; an answer checked after the level ended still upgrades the unit and counts for learning, but no longer changes the base HP (the battle is over).
-
-### 4. Shared lesson code (no behaviour change for lessons)
-
-- **`Services/SentenceQuestionPreparer.cs`** (DI, bound in `GameInstaller`): the code of `PagesState.InitSentenceQuest`, `InitSentence`, `AddAlternativeMixWords`, `GetSectionWordKeys` moves here unchanged as `Prepare(SentenceSelectWords quest)`; `PagesState.PreloadContentAsync` calls it. New in `SentenceSelectWords` (`Game/Core/Questions.cs`): `int HiddenWordsCount` and `int ExtraMixWordsCount` (both 0 = the lesson rules). When `HiddenWordsCount > 0`, `Prepare` hides the words at `ArmyTierRules.SelectHiddenIndices(displayIndices, HiddenWordsCount)` (the N lowest `DisplayIndex`, ties by position: the authored difficulty order, the same order the mark rule uses), skips `AddAlternativeMixWords`, and adds `ExtraMixWordsCount` wrong words: played words of the sentence words' sections first, then other played words, never a key of the sentence and never a word whose `LearnWord` equals a sentence word's `LearnWord`, shuffled.
-- **`Game/Core/SentenceAnswerChecker.cs`** (static): the comparison of `SentenceSelectWordState.GetResult` moves here: `Check(IReadOnlyList<Word> compare, IReadOnlyList<Word> display, out List<WordResult> wrongWords) → bool`. `SentenceSelectWordState` calls it.
-- **Logging** in the minigame repeats the few `ProfileService` calls of `PagesState` (word: `AddVocabularyLog(key, isCorrect, true)`; sentence: `AddVocabularyLog(key, false, true)` for each wrong word, then `AddSentenceLog(key, isCorrect, true)`), then `SaveProgressAsync`. A shared helper for four lines is not worth it.
-- `RepetitionService` gets `bool HasPlayedWords()` and `bool HasPlayedSentences(int minWords)`, and an optional `int minWords = 0` on `GetSentencesRepetition` and the private `GetSentencesCandidates` (filter `_gameBus.Sentences[key].SentenceWords.Count >= minWords`). Existing callers are unchanged.
-
-### 5. Tiers, questions and difficulty levers
-
-The content has few long sentences, and the owner does not want new long ones. So difficulty grows with other levers, from the easiest at the top of the list to the hardest at the bottom.
-
-Levers considered:
-
-| Lever | Effect | MVP |
+| Option | How | Verdict |
 |---|---|---|
-| Number of options (Select Word) | 4 → 6 options: fewer lucky guesses | yes |
-| Direction (Select Word) | Thai → translation is easier than translation → Thai | yes |
-| Audio-only prompt | listening: no text to read | yes (tiers 3, 8) |
-| Transliteration off | must read Thai script | yes (tiers 6–8) |
-| Words to place (Build Sentence) | 2 → 3 → 4 places; never more than the sentence has | yes, max 4 (18 sentences have ≥ 4 words) |
-| Extra wrong words among the chips | 0 → 2 → 3 → 4 distractors | yes |
-| Translation hidden | sentence by ear only | yes (tier 8) |
-| Picture shown / hidden | a picture helps | no picture in the compact panel at all |
-| Time bonus for fast answers | rewards fluency | future |
-| Words taken from older or weaker marks | harder content | future (needs a picker change) |
-| Typing a word / tone marks | new question types | future |
-| Thai script → transliteration match | new question type | future |
+| **A. UPM package per game + SDK package** | Each game is its own repo with its own Unity project; the game code and assets are an embedded package in it (`Packages/com.kruchaang.mytharmy`). Chang lists it in `Packages/manifest.json` as a git URL with a tag. A small SDK package holds the contract; Chang implements it, the game consumes it, a fake host runs the game standalone. Game assets go into a remote Addressables group of Chang. | **Chosen** |
+| B. Git submodule under `Assets/` | Like `DMZ.Legacy.LoginScreen`. | Weaker boundaries (no package version, the game folder can be edited inside Chang by mistake), no `package.json` dependencies; no gain over A. |
+| C. Runtime code loading (HybridCLR, ILRuntime, Lua) | Download game code as data and interpret or patch IL2CPP. | Third-party patching of IL2CPP on four platforms, App Store review risk for downloaded code, a second debugging world. Not worth it for games that ship with app releases anyway. |
+| D. Separate builds (an iframe on the web, a separate app on mobile) | Each game is its own player. | No shared account or questions on mobile, two downloads of the engine on the web, no Android/iOS story. |
 
-Presets (`ArmyTierRules.Preset(tier)` in the core, numbers in the config so they can be tuned):
+Why A: it is the standard Unity way to share code between projects; asmdefs enforce that the game only sees the SDK, never `Assembly-CSharp`; tags give versions; the game project stays small and fast to iterate; Chang's build compiles the code with IL2CPP like any package. During development Chang can point the dependency at a local checkout (`"file:../../MythArmy/Packages/com.kruchaang.mytharmy"`), never committed.
 
-| Tier | Unit | Kind | Prompt | Options / places | Extra words | Transliteration | Translation | Content needed |
-|---|---|---|---|---|---|---|---|---|
-| 1 | Guard | Select Word | Thai word + sound | 4 translations | — | on | — | a played word |
-| 2 | Archer | Select Word | translation | 6 Thai words | — | on (options) | — | a played word |
-| 3 | Twin Blades | Select Word | sound only | 6 translations | — | — | — | a played word |
-| 4 | Spear Thrower | Build Sentence | translation + sound | 2 places | 0 | on | shown | a played sentence ≥ 2 words |
-| 5 | Net Caster | Build Sentence | translation + sound | 3 places | 2 | on | shown | ≥ 3 words |
-| 6 | Blowgun Hunter | Build Sentence | translation + sound | 3 places | 3 | off | shown | ≥ 3 words |
-| 7 | War Drummer | Build Sentence | translation + sound | 4 places | 3 | off | shown | ≥ 4 words |
-| 8 | Rocketeer | Build Sentence | sound only | 4 places | 4 | off | hidden | ≥ 4 words |
+**Repos and packages:**
 
-The tier preset replaces the mark-based presentation (`GetQuestInTranslation`, `GetShowPhonetics`) in the minigame, because the player picks the difficulty by the row; the marks themselves change as usual. Row texts: the kind line `ArmyQuiz.Task.T1…T8` under the unit name.
+| Repo | Content | Package | Consumed by |
+|---|---|---|---|
+| `DeMoZ/ChangGamesSdk` | the package at the repo root, no Unity project; own `openspec/` | `com.kruchaang.games.sdk` (namespace `KruChaang.Games`) | Chang and every game, git URL `git@github.com:DeMoZ/ChangGamesSdk.git#v0.1.0` |
+| `DeMoZ/MythArmy` | Unity project + embedded package; own `openspec/` | `com.kruchaang.mytharmy` (namespace `MythArmy`) | Chang, `git@github.com:DeMoZ/MythArmy.git?path=Packages/com.kruchaang.mytharmy#v0.1.0` |
+| `DeMoZ/Chang` | the host | — | — |
 
-`ArmyQuizQuestionBuilder` (`Game/ArmyQuiz/`, bound in `GameInstaller`; deps `RepetitionService`, `RepetitionLessonBuilder`, `SentenceQuestionPreparer`, `GameBus`, `ArmyQuizConfig`):
+A `package.json` cannot declare git dependencies, so every consuming project lists the SDK git URL in its own `Packages/manifest.json`; the game's `package.json` names `com.kruchaang.games.sdk` with the same version, which the project-level entry satisfies. The SDK has no dependencies beyond `com.unity.ugui` (for `TMP_FontAsset` in the theme), so no UniTask in the contract: callbacks and events only.
 
-- `bool HasContent(int tier)`: tiers 1–3 → `HasPlayedWords()`; tiers 4–8 → `HasPlayedSentences(preset.WordsToPlace)`.
-- `bool TryBuild(int tier, string excludeKey, out ArmyQuestion question)`: candidates from `GetVocabularyRepetition()` / `GetSentencesRepetition(null, preset.WordsToPlace)`; the first candidate whose key is not `excludeKey` (or the first one when it is the only one); `RepetitionLessonBuilder.Build([candidate])`; Select Word: keep `preset.Options − 1` of the mix keys; Build Sentence: set `HiddenWordsCount`, `ExtraMixWordsCount`, then `SentenceQuestionPreparer.Prepare`. `ArmyQuestion` = the `IQuestion` + the preset.
+**Assets.** Game code is in the main build; the game's prefabs, sprites, atlas and config are added by Chang to a remote Addressables group `Games` (assets inside an immutable package can be addressable entries of the host's group) and are downloaded the first time the game is opened. The small `MinigameDefinition` assets (id, texts, icon, entry address) are referenced by Chang's `GamesCatalog` in `Resources`. A new game version means: bump the tag in Chang's manifest, rebuild the Addressables content and the app together (bundles serialize the game's script layouts).
 
-### 6. Battle core: plain C#, 1D lane, fixed step
+### A2. Host architecture
 
-Folder `Game/ArmyQuiz/Core/` with its own assembly `Chang.ArmyQuiz.Core` (namespace `Chang.ArmyQuiz`, engine references allowed, references nothing of `Assembly-CSharp`; `Assembly-CSharp` sees it automatically). Files:
+New folder `Game/Games/` (Assembly-CSharp unless said otherwise):
 
 | File | What |
 |---|---|
-| `ArmyQuizConfig.cs` | `ScriptableObject`, `ResourcePath = "ArmyQuizConfig"`; `BattleSettings`, `UnitSettings[8]`, `EnemySettings[5]`, `LevelSettings`, `ArmyMapSettings[]`, `TierPreset[8]`, `UnlockLevel`, `DemoMaxLevel`; static `Default…()` used as field initializers and by tests |
-| `ArmySettings.cs` | `[Serializable]` plain classes with public fields: `BattleSettings`, `UnitSettings`, `EnemySettings`, `LevelSettings`, `ArmyMapSettings`, `TierPreset` |
-| `ArmyStats.cs` | static `UnitStats Unit(UnitSettings, BattleSettings, int level)`, `EnemyStats Enemy(EnemySettings, LevelSettings, int levelNumber)`; readonly structs |
-| `ArmyHorde.cs` | static `List<HordeEntry> Build(EnemySettings[], LevelSettings, int levelNumber)`: the spawn sequence of a level |
-| `ArmyBattle.cs` | the simulation; `ArmyBody` |
-| `ArmyMap.cs` | polyline with cumulative lengths: `PointAt(t)`, `DirectionAt(t)`, t ∈ [0, 1] |
-| `ArmyProgress.cs` | `[Serializable]` saved progress + rules |
-| `ArmyTierRules.cs` | presets, tier state, `SelectHiddenIndices` |
+| `GamesCatalog.cs` | `ScriptableObject` in `Assets/Project/Resources/GamesCatalog.asset`: `List<MinigameDefinition> Games` |
+| `GamesHostConfig.cs` | `ScriptableObject` in `Resources`: `CorrectFeedbackSeconds 0.5`, `SaveIntervalSeconds 10`, `Products` (id, type NonConsumable, fallback price text) — first product `mytharmy.full`, `175 THB` |
+| `MainTabs/GamesScreen/GamesController.cs`, `GamesView.cs`, `GameCardItem.cs` | the Games tab (A3) |
+| `FSM/GameFSMStates/MinigameState.cs` | `StateType.Minigame` (appended); runs `MinigameHostController` |
+| `MinigameHostController.cs` | loads, launches, pauses and ends a game (A3) |
+| `ChangGameHost.cs` | `IGameHost`: composes the services below; `RequestExit()` |
+| `GameSaveService.cs` | `IGameSave` over `ProfileData.Games` (A4) |
+| `Questions/QuestionService.cs`, `QuestionSession.cs`, `QuestionPanelView.cs`, `QuestionPresetBuilder.cs`, `BlurSnapshot.cs` | `IQuestionService` and the compact panel (A5) |
+| `Purchases/EntitlementService.cs`, `IPurchaseProvider.cs`, `DevPurchaseProvider.cs`, `UnavailablePurchaseProvider.cs` | `IEntitlements` (A6) |
+| `GameLocalization.cs`, `GameAudio.cs`, `GameTheme.cs`, `PlayerContext.cs` | thin adapters over `LocalizationManager` (SimpleLocalization), the app's audio, the design-system fonts and colors, the profile |
+| `Core/Chang.Games.Core.asmdef` + `PresetRules.cs`, `GameSlotMerge.cs`, `EntitlementMerge.cs` | plain C# rules with EditMode tests (A8); references `KruChaang.Games.Sdk` only |
 
-**Why 1D.** The road is a polyline, so every body is a distance along it (0 = the gate, `LaneLength` = the school). Fighting, ranges, areas and reaching the base are comparisons of floats; the map only matters for drawing. *Alternative:* 2D steering/physics — far more code and CPU, no gameplay gain for a single road.
+`GameInstaller` binds `GamesCatalog`, `GamesHostConfig` (`FromScriptableObjectResource`), `SentenceQuestionPreparer`, `QuestionPresetBuilder`, `QuestionService`, `EntitlementService` (with the provider chosen in A6), `GameSaveService`, `ChangGameHost`, `MinigameHostController`, `GamesController` and the `GamesView` / `QuestionPanelView` / `MinigameRoot` scene references.
 
-**Bodies.** `ArmyBody`: `Id`, `Kind` (unit tier 1–8 or enemy index), `IsUnit`, `Position`, `Hp`, `MaxHp`, `Damage`, `Speed`, `Range`, `AttackInterval`, `Cooldown`, `AttackCount` (the view draws a projectile when it grows), and the effect state: `SlowTimer`, `SlowFactor`, `PoisonTimer`, `PoisonDps`; enemy traits `Armor`, `Regen`, `BaseDamage`. Settings fields with 0 mean "no effect", so each mechanic is one optional field:
+### A3. Games tab, loading and leaving a game
 
-- `UnitSettings`: `Id`, `NameKey`, `ThaiName`, `BaseRate`, `MaxRate`, `Damage`, `Hp`, `Speed`, `Range`, `AttackInterval`, `Pierce` (targets in a row, 1 = single), `SplashRadius`, `MaxTargets`, `SlowFactor`, `SlowSeconds`, `PoisonDps`, `PoisonSeconds`, `AuraRange`, `AuraDamageBonus`.
-- `EnemySettings`: `Id`, `FromLevel`, `Weight`, `IsBoss`, `GroupSize`, `Hp`, `Damage`, `Speed`, `Range`, `AttackInterval`, `BaseDamage`, `Armor`, `RegenPerSecond`.
+```mermaid
+stateDiagram-v2
+    Lobby --> Minigame: tap a game card (Games tab)
+    Minigame --> Lobby: game calls RequestExit / load failed
+    state Minigame {
+        Loading --> Running: entry prefab loaded, Launch(host, root)
+        Running --> Paused: app paused / tab hidden
+        Paused --> Running
+        Running --> Ending: RequestExit
+    }
+```
 
-**Step.** `Step(float frameDeltaTime)` adds the time to an accumulator capped at `MaxStepsPerFrame × FixedStep` (8 × 1/32 s = 0.25 s; spec "Battle stays smooth on the web") and runs fixed steps of `FixedStep = 1/32 s` (exact in binary, so tests count spawns exactly). One step, `h = FixedStep`, does nothing once `Result != None`:
+- `MainTabType.Games` appended; tab order on screen: Words, Sentences, Repeat, Games, Profile. `MainUiView` gets `gamesToggle` and the `"Games"` cases; `LobbyController.Init(onExitState, onMinigame)` adds `GamesController` to `OnToggleSelectedAsync`; `LobbyState` returns `StateType.Minigame` with the chosen game id.
+- `GamesController` fills a `ScrollRect` with one `GameCardItem` per catalog entry: icon, title, description (`IGameLocalization` with the definition's fallback texts). States: Available; Locked with a reason — `Games.Card.NeedsLesson` when `RequiresPlayedWords` and `RepetitionService.HasPlayedWords()` is false, `Games.Card.UpdateApp` when the definition's `SdkMajor` differs from `SdkInfo.Major`.
+- `MinigameHostController.Enter(gameId)`: shows the loading popup with progress, `Addressables.DownloadDependenciesAsync(entryAddress)` then `InstantiateAsync` under `MinigameRoot` (a full-screen `RectTransform` on its own canvas in `Game.unity`, above the lobby, below popups), gets the `IMinigame` component, calls `Launch(host, root)`. A failed download shows `Games.LoadFailed` and returns to the Games tab.
+- `ChangGameHost.RequestExit()` → `IMinigame.End()`, `IGameSave.Flush()`, release the instance and handle, any open question session closed → `StateType.Lobby` on the Games tab.
+- `MinigameState` forwards `OnApplicationPause` / `OnApplicationFocus` to `IMinigame.SetPaused` and flushes the save on pause.
+- Penpot: `TabBar` gets a fifth tab `Tab / Games` (`icon / games`) and variant `TabBar/Games`; the builder adds `Tab("Games", "Lobby.Tab.Games")` and divides the label width by 5. Screen `Games · List` and component `GameCard` (Available, Locked).
 
-1. **Spawn enemies.** `enemyProgress += rate·h`; while `≥ 1`, the horde has entries left and `enemies + entry.GroupSize ≤ MaxEnemies`: add the entry's bodies at positions `0, −0.8, −1.6…`, `enemyProgress −= 1`. If the cap blocks, clamp `enemyProgress` to 1.
-2. **Spawn units.** The same per unlocked tier (level ≥ 1) at position `LaneLength`, tiers in order 1→8, while `units < MaxUnits` and the tier's living count `< MaxUnitsPerKind`.
-3. **Fronts.** Front enemy = max position (and the second one, for pierce); front unit = min position.
-4. **Unit hits.** A unit is engaged when a front enemy exists and `unit.Position − frontEnemy.Position ≤ unit.Range`. An engaged unit lowers its cooldown by `h`; at ≤ 0 it attacks and adds its interval to the cooldown; a not engaged unit's cooldown goes to `max(0, cooldown − h)` (so it hits on contact). An attack (skipped by units with `Damage = 0`, the drummer) hits: the front enemy; with `Pierce = 2` also the second enemy if within range; with `SplashRadius > 0` instead every enemy in `[front − SplashRadius, front]`, highest positions first, at most `MaxTargets`. Each target gets `max(1, damage × aura − Armor)` pending damage, `SlowTimer = SlowSeconds` and `SlowFactor` (when set), `PoisonTimer = PoisonSeconds` and `PoisonDps = max(PoisonDps, unit's)` (when set). `aura = 1 + AuraDamageBonus` when any other living unit with `AuraRange > 0` is within its `AuraRange` of the attacker, else 1 (no stacking).
-5. **Enemy hits.** The same against the front unit (enemies have no effects).
-6. **Over time.** Poisoned enemies lose `PoisonDps·h` (not reduced by armor), timers go down; an enemy that is not poisoned regenerates `RegenPerSecond·h` up to its max; slow timers go down.
-7. **Deaths.** Pending damage is applied after all attacks, then bodies with HP ≤ 0 are removed (simultaneous hits, order-independent).
-8. **Move.** Not engaged units: `pos = max(pos − speed·h, frontEnemy?.Position ?? −∞)`; a unit at `pos ≤ 0` is removed. Not engaged enemies: `pos = min(pos + speed·(1 − slow)·h, frontUnit?.Position ?? +∞)` (`slow` = `SlowFactor` while `SlowTimer > 0`); an enemy at `pos ≥ LaneLength` is removed and `BaseHp −= BaseDamage`. Ranged units stop at their range because they are engaged; every unit blocks enemies, melee units walk past ranged ones to the front.
-9. **Result.** `BaseHp ≤ 0` → `BaseHp = 0`, `Fell`; else no horde entries left and no enemy alive → `Cleared`.
+### A4. Save slot per game
 
-**Answers.** `ApplyAnswer(bool isCorrect)`: correct → `BaseHp = min(MaxBaseHp, BaseHp + CorrectAnswerHeal)`; wrong → `BaseHp −= WrongAnswerDamage`, and at ≤ 0 `Fell` at once. No effect once `Result != None`. `SetUnitLevel(tier, level)` changes the rate at once and the stats of the *next* spawns of that tier (bodies on the road keep theirs).
+- `ProfileData` gets `[JsonProperty] public Dictionary<string, GameSaveSlot> Games { get; set; } = new();` — one slot per game id, per player, shared by all learn languages, saved locally and to Cloud Save with the profile. `GameSaveSlot` (SDK type) = `int Version`, `long MergeRank`, `string Json`.
+- `GameSaveService` (`IGameSave` for the running game): `Load()` returns the slot or an empty one; `Store(slot)` keeps it in memory and marks it dirty; the host saves the profile at most once per `SaveIntervalSeconds` while dirty, and always on `Flush()`, on exit and on app pause. The game decides when a change matters (it calls `Store` after every answer and `Flush` after a restart or purchase).
+- Merge (`GameSlotMerge.Pick(account, guest)` in `PlayerDataMerge.MergeProfile`): per game id, the slot with the higher `MergeRank` wins; account on a tie or when the guest has none. The host never parses `Json`.
+- No migration (no production users); a profile without `Games` gets an empty dictionary.
 
-Public read side: `Units`, `Enemies`, `BaseHp`, `MaxBaseHp`, `EnemiesLeft` (bodies left in the horde + alive), `Result`, `LevelNumber`, `TotalUnitsPerSecond`. Ids increase from 1 and are never reused within a battle (the view maps id → pooled image). No randomness in the core.
+### A5. Question service and the compact panel (host side)
 
-**Horde.** `ArmyHorde.Build`: `count = BaseCount + CountPerLevel × (n − 1)` bodies of the kinds with `FromLevel ≤ n` and `!IsBoss`, interleaved deterministically by weight (each entry adds `Weight / ΣWeight` to every kind's credit and takes the kind with the highest credit, which then loses 1); a group takes `min(GroupSize, bodies left)`. On levels with `n % BossEvery == 0` the boss is appended last.
+**Why the panel lives in the host.** It needs Chang's content (words, sentences, sounds through Addressables), the learning rules (repetition picking, logs, marks, sentence preparation and check) and Chang's design-system items (`Items/OptionToggle`, `ChipToggle`, `PlayStopButton`). The game only says *what kind* of question it wants (a `QuestionPreset`) and *where* (a `RectTransform`), and listens to answers. This keeps all learning code in Chang and lets a second game reuse it.
 
-### 7. Stats formulas and default numbers
+**API** (SDK, Part B): `IQuestionService.GetAvailability(preset)` and `IQuestionService.Open(preset, area) → IQuestionSession` (`Answered(AnswerResult)`, `Closed`, `IsOpen`, `Close()`).
 
-Unit of level ℓ (ℓ = 0: locked, rate 0), `stars = ℓ / StarEvery` (integer division), `progress = ℓ % StarEvery`:
+**Supported presets** (`PresetRules.Validate`): `Kind` SelectWord with `Prompt` LearnWord / Translation / SoundOnly and `Options` 2–6; BuildSentence with `WordsToPlace` 1–4, `ExtraWords` 0–6, `ShowTransliteration`, `ShowTranslation`. Anything else → `Unsupported`. Availability: SelectWord needs a played word (`NeedsPlayedWords`); BuildSentence needs a played sentence with at least `WordsToPlace` words (`NeedsPlayedSentences`, `MinWords`).
 
+**Difficulty levers** (what presets can express; the game picks the values):
+
+| Lever | Effect | MVP |
+|---|---|---|
+| Number of options | 4 → 6 options: fewer lucky guesses | yes |
+| Direction | Thai → translation is easier than translation → Thai | yes |
+| Audio-only prompt | listening only | yes |
+| Transliteration off | must read Thai script | yes |
+| Words to place | 1–4 places, never more than the sentence has | yes (18 sentences have ≥ 4 words) |
+| Extra wrong words | 0–6 distractors among the chips | yes |
+| Translation hidden | sentence by ear | yes |
+| Picture | — | never in the compact panel |
+| Time bonus, older/weaker marks, typing, tones, script matching | — | future |
+
+**Panel layout** (`QuestionPanelView`, placed over the game's `area`): header row with the question kind text, sound button and close ✕; body: Select Word = prompt + options in a 2-column grid; Build Sentence = translation line (hidden when `ShowTranslation` is false) + the display sequence + choice chips; footer: Check, then the feedback bar (`Correct` / `Wrong` with the right answer as Thai + translation) with Continue on a wrong answer. No picture, no Hint button.
+
+**Flow** (`QuestionSession`):
+1. `Open`: the panel appears in the area with a loading state; `QuestionPresetBuilder.TryBuild(preset, excludeKey, out question)`; a new `PagesContentProvider` preloads its words (no popup); then the question shows and its sound plays once (on SoundOnly the sound is the whole prompt).
+2. Select Word: tap an option (one at a time) to enable Check. Build Sentence: a chip goes into the first empty place, a placed chip goes back; Check is enabled with no empty place.
+3. Check: result (option key == correct key, or `SentenceAnswerChecker.Check`); logs as a lesson without a hint; `SaveProgressAsync`; `Answered(isCorrect)` is raised at once, so the game reacts at Check.
+4. **Correct:** the right state shows for `CorrectFeedbackSeconds` (0.5 s) while the next question of the same preset is built and preloaded, then the next question replaces it — no Continue tap. **Wrong:** the feedback bar with the right answer and Continue; Continue shows the next question of the same preset. The just-asked key is excluded when another candidate exists.
+5. Close ✕ at any time closes the session: before Check nothing is counted; after Check the answer already counted. `IQuestionSession.Close()` from the game does the same (for example when its battle is lost). On close the question's `PagesContentProvider` is disposed and the blur textures released.
+
+**Blur.** On open, one snapshot of the screen at the end of the frame (`ScreenCapture.CaptureScreenshotIntoRenderTexture`), downsampled ×4, two passes of `Assets/Project/UI/Shaders/UIBlur.shader` (5-tap Gaussian, material in `Resources`), shown in a `RawImage` under the panel cropped to the area (`uvRect`, flipped when `SystemInfo.graphicsUVStartsAtTop`), with a scrim on top. The snapshot is refreshed when a new question is shown. If the capture fails, only the scrim is shown.
+
+**`QuestionPresetBuilder`** (deps `RepetitionService`, `RepetitionLessonBuilder`, `SentenceQuestionPreparer`, `GameBus`): candidates from `GetVocabularyRepetition()` / `GetSentencesRepetition(null, preset.WordsToPlace)`; the first candidate whose key is not `excludeKey`; `RepetitionLessonBuilder.Build([candidate])`; SelectWord keeps `Options − 1` mix keys and sets direction and transliteration from `Prompt` / `ShowTransliteration`; BuildSentence sets `HiddenWordsCount = WordsToPlace`, `ExtraMixWordsCount = ExtraWords`, then `SentenceQuestionPreparer.Prepare`. The preset overrides the mark-based presentation; the marks change as usual. No demonstration page.
+
+**Shared lesson code (no behaviour change for lessons):**
+- `Services/SentenceQuestionPreparer.cs`: `PagesState.InitSentenceQuest`, `InitSentence`, `AddAlternativeMixWords`, `GetSectionWordKeys` move here unchanged as `Prepare(SentenceSelectWords quest)`; `PagesState` calls it. New fields in `SentenceSelectWords`: `HiddenWordsCount`, `ExtraMixWordsCount` (0 = lesson rules). With `HiddenWordsCount > 0`: hide the words at `PresetRules.SelectHiddenIndices(displayIndices, count)` (the N lowest `DisplayIndex`, ties by position), skip `AddAlternativeMixWords`, add `ExtraMixWordsCount` wrong words (played words of the sentence words' sections first, then other played words; never a sentence key, never a word whose `LearnWord` equals a sentence word's; shuffled).
+- `Game/Core/SentenceAnswerChecker.cs`: the comparison of `SentenceSelectWordState.GetResult`, which calls it.
+- Logging repeats the `ProfileService` calls of `PagesState` (word: `AddVocabularyLog(key, isCorrect, true)`; sentence: `AddVocabularyLog(key, false, true)` per wrong word, then `AddSentenceLog(key, isCorrect, true)`), then `SaveProgressAsync`.
+- `RepetitionService`: `HasPlayedWords()`, `HasPlayedSentences(int minWords)`, optional `minWords` on `GetSentencesRepetition` / `GetSentencesCandidates`.
+
+### A6. Entitlements and purchases
+
+- `IEntitlements` (SDK): `Has(productId)`, `GetProduct(productId) → ProductInfo { Id, CanPurchase, PriceText }`, `Purchase(productId, onDone(PurchaseResult))`, `event Changed(productId)`.
+- `EntitlementService`: records in `ProfileData.Entitlements` (`List<EntitlementRecord>`: `ProductId`, `Source` (`dev` now; store names later), `GrantedAtUtc`), saved with the profile to the account (local + Cloud Save), so an unlock follows the account to every device and platform. Guest → account merge: union of records (`EntitlementMerge.Union`). Products come from `GamesHostConfig.Products`.
+- `IPurchaseProvider`: `bool IsAvailable`, `string GetPriceText(productId)`, `void Purchase(productId, Action<PurchaseResult>)`. Bound by build: Editor and development builds → `DevPurchaseProvider` (grants at once, `Source = dev`, shows the config price text); release builds → `UnavailablePurchaseProvider` (`CanPurchase = false`; the game shows "coming soon"). A debug menu item **Chang → Games → Grant / Revoke mytharmy.full** in the Editor.
+- **Decision: real payment providers go to follow-up changes**, not this one. Reason: each platform needs its own store setup and rules — Google Play Billing and App Store (Unity IAP) with store accounts, products and price points; the web needs a checkout provider with server-side confirmation; Telegram Mini Apps must sell digital goods for Telegram Stars through the bot; and every provider needs server-side receipt validation (for example Unity Cloud Code writing protected player data) because a client-written Cloud Save entry can be faked. None of it exists in the project yet, and none of it changes the game or the contract: providers plug in behind `IPurchaseProvider`. This change ships the full paywall flow with the dev unlock; in production the unlock button shows "coming soon" until the follow-up lands. Planned follow-ups: `games-purchases-mobile` (Unity IAP: Google Play, App Store, restore), `games-purchases-web` (web checkout + Cloud Code validation), `games-purchases-telegram` (Stars).
+
+### A7. Localization, audio, theme
+
+- `IGameLocalization.Get(key, fallback)` → `LocalizationManager` with the English fallback when the key is missing; `Changed` on language switch. Game keys (`MythArmy.*`) and host keys (`Games.*`, `Question.*`, `Lobby.Tab.Games`) are rows of Chang's `Lobby` sheet (tasks.md §20); CSVs are not edited.
+- `IGameAudio`: `Muted` from the app settings, `PlayOneShot(clip, volume)` through one `AudioSource` of the host.
+- `IGameTheme`: the design-system `TMP_FontAsset`s (regular, bold; Thai fallback included) and five colors (accent, surface, text, positive, negative) from the theme tokens, so game texts look like Chang.
+
+### A8. Tests and the first assembly definitions
+
+- `Game/Games/Core/Chang.Games.Core.asmdef` (references `KruChaang.Games.Sdk`), `Assets/Project/Tests/EditMode/Chang.Games.Tests.asmdef` (Editor only, `UNITY_INCLUDE_TESTS`, NUnit). Tested: `PresetRules` (validate, required content, hidden indices), `GameSlotMerge`, `EntitlementMerge`. Panel, tab and loading are checked by hand in the Editor and in WebGL.
+- ADR `Docs/decisions/0002-minigames-as-packages.md`: minigames are external UPM packages behind an SDK; the first `.asmdef`s in Chang are only for plain C# that needs tests.
+
+### A9. Docs (Chang)
+
+- New `Docs/games.md`: the Games tab, the SDK contract, how a game is added (manifest git URL, catalog entry, Addressables group, tags), local development with a `file:` path, the question service and presets, save slots, entitlements and the dev unlock, the purchase follow-ups; row in `Docs/README.md`.
+- `architecture.md` (MinigameState, Games tab, bindings, packages, the `.asmdef` exception), `learning-logic.md` (minigame answers count like lesson answers without a hint, no demonstrations, presets override the mark presentation, the new `SentenceSelectWords` fields), `save-and-auth.md` (`ProfileData.Games`, `Entitlements`, merge rules, debounced save), `ui-design-system.md` (five tabs, Games screen and card, question panel and blur), `content-pipeline.md` / `build-and-deploy.md` (the `Games` Addressables group and rebuilding it with a game version bump), `glossary.md`, `known-issues.md` (tests exist for the host rules).
+
+---
+
+## Part B — `DeMoZ/ChangGamesSdk`: the contract
+
+Layout (package at the repo root):
+
+```
+ChangGamesSdk/
+  package.json            com.kruchaang.games.sdk, 0.1.0, dependency com.unity.ugui
+  README.md, CHANGELOG.md
+  Runtime/                KruChaang.Games.Sdk.asmdef
+  Testing/                KruChaang.Games.Sdk.Testing.asmdef (FakeGameHost and friends)
+  Tests/Editor/           KruChaang.Games.Sdk.Tests.asmdef
+  openspec/               own planning; first change seeded from this plan
+```
+
+Contract (`KruChaang.Games`):
+
+| Type | Members |
+|---|---|
+| `SdkInfo` | `const int Major = 0`, `const int Minor = 1` |
+| `MinigameDefinition : ScriptableObject` | `Id`, `TitleKey`, `TitleFallback`, `DescriptionKey`, `DescriptionFallback`, `Sprite Icon`, `EntryAddress`, `SdkMajor`, `RequiresPlayedWords` |
+| `IMinigame` (on the entry prefab) | `Launch(IGameHost host, RectTransform root)`, `SetPaused(bool)`, `End()` |
+| `IGameHost` | `Player`, `Save`, `Questions`, `Entitlements`, `Localization`, `Audio`, `Theme`, `RequestExit()` |
+| `IPlayerContext` | `IsGuest`, `NativeLanguage`, `LearnLanguage` |
+| `IGameSave` | `GameSaveSlot Load()`, `Store(GameSaveSlot)`, `Flush()` |
+| `GameSaveSlot` | `Version`, `MergeRank`, `Json` |
+| `IQuestionService` | `QuestionAvailability GetAvailability(QuestionPreset)`, `IQuestionSession Open(QuestionPreset, RectTransform area)` |
+| `IQuestionSession` | `event Action<AnswerResult> Answered`, `event Action Closed`, `IsOpen`, `Close()` |
+| `QuestionPreset` | `Kind` (`SelectWord`, `BuildSentence`), `Prompt` (`LearnWord`, `Translation`, `SoundOnly`), `Options`, `WordsToPlace`, `ExtraWords`, `ShowTransliteration`, `ShowTranslation` |
+| `QuestionAvailability` | `State` (`Available`, `NeedsPlayedWords`, `NeedsPlayedSentences`, `Unsupported`), `MinWords` |
+| `AnswerResult` | `IsCorrect`, `Kind` |
+| `IEntitlements` | `Has`, `GetProduct`, `Purchase`, `event Changed` |
+| `ProductInfo`, `PurchaseResult` | `Id`, `CanPurchase`, `PriceText`; `Success`, `Cancelled`, `Failed`, `NotAvailable` |
+| `IGameLocalization` | `Get(key, fallback)`, `event Changed` |
+| `IGameAudio` | `Muted`, `PlayOneShot(AudioClip, float)` |
+| `IGameTheme` | `Font`, `BoldFont`, `Accent`, `Surface`, `Text`, `Positive`, `Negative` |
+
+Testing assembly: `FakeGameHost` (all services in memory), `MemoryGameSave`, `FakeQuestionService` (a runtime-built uGUI panel in the given area with "Right" / "Wrong" buttons and the preset described in text; also scriptable from tests: `AnswerNext(bool)`), `FakeEntitlements` (`Grant`, `Revoke`, configurable `CanPurchase` and price), `FakeLocalization` (returns the fallback), `FakeAudio`, `FakeTheme` (TMP default font). Versioning: semver tags `vX.Y.Z`; a breaking change raises `Major`, and Chang disables cards whose `SdkMajor` differs.
+
+---
+
+## Part C — `DeMoZ/MythArmy`: the game
+
+### C1. Repo layout and its own OpenSpec
+
+```
+MythArmy/                         Unity 6000.3.12f1, Built-in RP, portrait 1080×2160 reference
+  Packages/manifest.json          games sdk git URL, test-framework, ugui, addressables (dev only)
+  Packages/com.kruchaang.mytharmy/
+    package.json                  0.1.0, depends on com.kruchaang.games.sdk 0.1.0
+    Runtime/Core/                 MythArmy.Core.asmdef — battle world (ECS), systems, stats, horde, map,
+                                  run/meta rules, achievements, save model (plain C#)
+    Runtime/Game/                 MythArmy.Game.asmdef — MythArmyGame : IMinigame, RunController,
+                                  views, renderer, paywall, camp (references Core + SDK)
+    Runtime/Shaders/              MythArmyBatch.shader (unlit, atlas, vertex color)
+    Content/                      atlas, materials, prefabs (MythArmyEntry), MythArmyDefinition.asset,
+                                  MythArmyConfig.asset
+    Editor/                       MythArmy.Editor.asmdef — atlas packing, config validation
+    Tests/Editor/                 MythArmy.Core.Tests, MythArmy.Game.Tests (with SDK Testing)
+  Assets/Dev/                     DevScene.unity + DevBootstrap (FakeGameHost), dev fonts
+  Assets/Benchmarks/              StressScene.unity (caps at full, frame-time readout)
+  Tools/Balance/myth_sim.js       the balance script (C5)
+  Docs/                           README, architecture, balance, art style
+  openspec/                       first change myth-army-mvp seeded from specs/myth-army + this Part C + tasks §10–§18
+```
+
+Standalone: `DevScene` creates a `FakeGameHost`, instantiates `MythArmyEntry` and calls `Launch`, so the whole game is playable and testable without Chang.
+
+### C2. ECS: options and choice
+
+What we need: up to ~3,000 moving bodies plus projectiles, 32 fixed steps per second, on WebGL (single-threaded) on a mid phone, inside Chang's Built-in RP uGUI app, deterministic and unit-tested.
+
+Facts that decide it:
+- **Entities Graphics** (the renderer of Unity ECS) does not support Web at all, and requires a Scriptable Render Pipeline (URP Forward+ or HDRP); the Built-in RP is not supported (Entities Graphics 1.3 "Requirements and compatibility"). Chang is Built-in RP, and the game renders inside Chang, so it would mean migrating Chang's whole UI and materials to URP first.
+- **Burst on the web**: Burst-compiled jobs run on worker threads only from Unity 6.4 with Burst ≥ 1.8.26 and Web multithreading on, which needs `SharedArrayBuffer`, i.e. a cross-origin-isolated page (COOP/COEP headers). Chang is on 6000.3 with threads off; cross-origin isolation would also put at risk the Google sign-in popup (COOP), the CCD bundle downloads (COEP needs CORP/CORS headers on every cross-origin file) and the Telegram Mini App embedding. C# managed threads are not supported on the web in any version. So on our web build every job would run on the main thread, which removes the main gain of DOTS.
+- **Entities on the web** (without its renderer) is not an officially supported target either; developers report subscene loading problems in WebGL builds and fall back to `Graphics.RenderMesh*` for drawing.
+- The load itself is small for plain code: ~3,000 bodies × 32 steps/s ≈ 100k body updates per second, a few milliseconds per frame in IL2CPP-compiled C# with arrays and no allocations.
+
+| Option | Verdict |
+|---|---|
+| Unity Entities + Burst + Entities Graphics | **Rejected**: no Web support for the renderer, needs URP, no worker threads on our web build, large package and a second programming model. |
+| Unity Entities for simulation + own rendering | **Rejected**: Web not an official target, subscene/baking issues, Burst gives little single-threaded on the web, adds several packages to Chang's build. |
+| Third-party C# ECS (LeoEcsLite, Morpeh, Arch) | Works under IL2CPP/WebGL, but generic component pools add indirection we do not need for two body types and a fixed set of systems; one more dependency in Chang's build. Keep as a fallback if the game grows many entity types. |
+| **Custom data-oriented ECS (struct-of-arrays + systems) and one batched mesh** | **Chosen**: plain C#, every platform, deterministic, trivial to test, no packages, the fastest layout for this workload. |
+
+Rendering options:
+
+| Option | Verdict |
+|---|---|
+| uGUI `Image` per body (previous plan) | Rejected: canvas rebuild of thousands of images per frame. |
+| `Graphics.RenderMeshInstanced` | Works on WebGL 2 with the Built-in RP and an instancing shader, but per-instance atlas rect and tint need property arrays and the batch size per draw is limited by the uniform buffer size on GLES/WebGL (many draws for 3,000). Kept behind the renderer interface as a later option. |
+| **One dynamic quad mesh per frame (sprite batcher)** | **Chosen**: one atlas, one material, one draw call for all bodies (one more for the road, one for effects), back-to-front order is just vertex order, works on every graphics API. Cost: filling ~3,600 quads (~14k vertices) per frame with `Mesh.SetVertexBufferData` from a preallocated array. |
+
+### C3. Battle core (MythArmy.Core)
+
+**World.** `BattleWorld` holds two `BodyStore`s (Units, Enemies). A store is struct-of-arrays sized to its cap at creation: `int[] Id, Kind`; `float[] Pos, Hp, MaxHp, Cooldown, Pending, SlowTimer, SlowFactor, PoisonTimer, PoisonDps`; `bool[] Engaged`; `int Count`. Per-body stats that come from the kind (damage, speed, range, interval, armor, regen, base damage, attack profile) are in a `KindTable` (one row per unit tier with its level stats, one per enemy kind with its wave stats), so bodies only carry what changes. Removal is swap-remove; ids grow from 1 and are never reused within a battle. No allocations after creation. No randomness: the sideways offset and target spread come from an id hash.
+
+**Lane.** 1D, as before: a body is a distance along the road (0 = the gate, `LaneLength` 100 = the school); the map only matters for drawing. Units walk from the school towards the gate, enemies the other way.
+
+**Systems**, run in this order every fixed step (`FixedStep = 1/32 s`, accumulator capped at `MaxStepsPerFrame × FixedStep` = 0.25 s):
+
+1. `SpawnSystem` — enemy entries of the horde at the wave rate (groups at `0, −0.8, −1.6…`) while under `MaxEnemies`; units of each unlocked tier at their rate at `LaneLength` while under `MaxUnits` and `MaxUnitsPerKind`.
+2. `OrderSystem` — keeps an index array of each store sorted by position (enemies descending, units ascending; insertion sort, near O(n) because order barely changes between steps). Front = first index.
+3. `EngageSystem` — a body is engaged when the opposing front is within its range.
+4. `AttackSystem` — engaged bodies count down their cooldown and attack at ≤ 0 (cooldown += interval; not engaged → `max(0, cd − h)`). **Target spread**: the candidates are the opposing bodies within the attacker's range (a binary search on the sorted index); the target is candidate number `hash(id) % min(count, TargetSpread)`, so a crowd spreads its hits over the front instead of all hitting one body. Attack profiles (kind table, for both sides): single; `Pierce 2` (the target and the next one behind it, if in range); area (`SplashRadius`, at most `MaxTargets`, nearest to the target first); effects `Slow` (factor, seconds; a new hit refreshes), `Poison` (dps, seconds; the stronger dps kept); `Aura` (the War Drummer does not attack; an attacker with another living drummer within `AuraRange` deals × (1 + `AuraDamageBonus`), no stacking). Damage per hit = `max(MinHit, damage × aura − Armor)` into `Pending`.
+5. `EffectSystem` — poison (`PoisonDps × h`, not reduced by armor), regeneration while not poisoned (up to max), timers.
+6. `DamageSystem` — applies `Pending` after all attacks (simultaneous, order-independent), removes dead bodies and writes `Death` events.
+7. `MoveSystem` — not engaged units: `pos = max(pos − speed·h, frontEnemyPos)`, removed at `pos ≤ 0`; not engaged enemies: `pos = min(pos + speed·(1 − slow)·h, frontUnitPos)`; an enemy at `pos ≥ LaneLength` is removed and `BaseHp −= BaseDamage`.
+8. `ResultSystem` — `BaseHp ≤ 0` → `Fell`; horde empty and no enemy alive → `Cleared`.
+
+**Events.** A ring buffer per step: `Attack(fromPos, toPos, kind)` for ranged attacks (projectiles), `Death(pos, kind, side)` (puffs), `BossKilled`. The renderer and the run logic read them; the core never depends on them.
+
+**Answers and levels.** `ApplyAnswer(isCorrect)`: correct → `BaseHp = min(Max, BaseHp + CorrectAnswerHeal)`; wrong → `BaseHp −= WrongAnswerDamage` (can make the school fall). `SetUnit(tier, level, rank)` updates the kind row: rate at once, stats for the next spawns. Nothing changes once `Result != None`.
+
+**Public read side** for views: the stores (read-only spans), `BaseHp`, `MaxBaseHp`, `EnemiesLeft`, `Result`, `Wave`, `TotalUnitsPerSecond`, the event buffer.
+
+**Caps (defaults):** `MaxUnits 1500`, `MaxUnitsPerKind 400`, `MaxEnemies 1500`, `MaxProjectiles 600`, `MaxPuffs 300`. Budget on a mid phone in WebGL: simulation ≤ 3 ms and mesh fill ≤ 2 ms per frame at full caps, measured in `StressScene`.
+
+### C4. Rendering (MythArmy.Game)
+
+- `BattleRenderer` draws into a `RenderTexture` the size of the battle field rect (device pixels, capped at 1024 px high) through a `CommandBuffer` executed each frame (`SetRenderTarget`, clear, view-projection for the field, `DrawMesh` ×3), shown by a `RawImage` in the game's uGUI. No camera, no layers: nothing to configure in Chang's project settings, and the host's blur snapshot sees the field like any other UI.
+- Meshes: the road (rebuilt only when the map changes: quads per segment + joints), bodies (one quad per body: atlas rect by kind, position = `map.PointAt(pos / LaneLength)` + sideways offset `hash(id)` → ±40 % of the road width, tint while slowed or poisoned, a small procedural walk bob from time + id), effects (projectiles flying 0.2 s from the `Attack` events; death puffs 0.3 s). Order: bodies bucketed by screen y into 64 buckets (counting sort, O(n)) so lower bodies draw on top; projectiles and puffs on top.
+- Preallocated vertex arrays for the caps; `Mesh.SetVertexBufferData` with `MeshUpdateFlags.DontRecalculateBounds | DontValidateIndices`; fixed bounds. No GC allocations per frame (checked in the Profiler).
+- `IBattleRenderer` so an instanced renderer can replace it later.
+
+### C5. Stats, waves and the balance check
+
+Names: battle levels are now **waves**; **level** only means a unit level.
+
+Unit of level ℓ (0 = locked), `stars = ℓ / StarEvery`, permanent rank r:
 - `rate = min(BaseRate × (1 + RateGrowth × (ℓ − 1)), MaxRate)` — only the level changes the rate
-- `damage = Damage × (1 + StarDamageGrowth × stars)`, `hp = Hp × (1 + StarHpGrowth × stars)` — only stars change damage and HP
+- `damage = Damage × (1 + StarDamageGrowth × stars) × RankMultiplier^r`, `hp = Hp × (1 + StarHpGrowth × stars) × RankMultiplier^r`
 
-Stars grow **linearly**, not exponentially: in the balance script an exponential star step made "answer only the last row" win by a mile (one unit with 8 stars), a linear step keeps spreading answers worthwhile while the hardest row stays the strongest per answer.
+Enemy of wave n: `hp = Hp × (1 + HpGrowth)^(n − 1)`, `damage = Damage × (1 + DamageGrowth)^(n − 1)`; horde `BaseCount + CountPerWave × (n − 1)` bodies, rate `min(BaseRate + RatePerWave × (n − 1), MaxRate)` entries/s; interleaved by weight; the Yak boss last on every `BossEvery`-th wave.
 
-Enemy of level number n ≥ 1: `hp = Hp × (1 + HpGrowth)^(n − 1)`, `damage = Damage × (1 + DamageGrowth)^(n − 1)`; `rate = min(BaseRate + RatePerLevel × (n − 1), MaxRate)` enemies (entries) per second.
+Defaults (`MythArmyConfig`): Battle `LaneLength 100`, `BaseHp 200`, `WrongAnswerDamage 20`, `CorrectAnswerHeal 10`, `MinHit 1`, `TargetSpread 16`, caps of C3, `FixedStep 1/32`, `MaxStepsPerFrame 8`, `StarEvery 10`, `StarDamageGrowth 0.5`, `StarHpGrowth 0.5`, `RateGrowth 0.10`, `UnlockLevel 3`, `WaveBannerSeconds 1.5`.
 
-Defaults (starting point for tuning, all in the config asset):
-
-Battle: `LaneLength 100`, `BaseHp 20`, `WrongAnswerDamage 2`, `CorrectAnswerHeal 1`, `MaxUnits 60`, `MaxUnitsPerKind 15`, `MaxEnemies 60`, `MaxProjectiles 40`, `FixedStep 1/32`, `MaxStepsPerFrame 8`, `StarEvery 10`, `StarDamageGrowth 0.5`, `StarHpGrowth 0.5`, `RateGrowth 0.10`, `UnlockLevel 3`, `DemoMaxLevel 0` (off).
-
-| Tier | Unit | Thai | Kind | Base rate | Max rate | Damage | HP | Speed | Interval s | Range | Special |
+| Tier | Unit | Thai | Kind | Base rate /s | Max rate /s | Damage | HP | Speed | Interval s | Range | Special |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | Guard | ทหารดาบโล่ | melee | 0.4 | 2.0 | 5 | 40 | 8 | 1.0 | 2 | sword and shield: the tank |
-| 2 | Archer | นักธนู | ranged | 0.4 | 2.0 | 7 | 16 | 8 | 1.0 | 18 | — |
-| 3 | Twin Blades | ดาบสองมือ | melee | 0.4 | 2.0 | 6 | 40 | 10 | 0.5 | 2 | berserker: fast hits |
-| 4 | Spear Thrower | ทหารพุ่งหอก | ranged | 0.4 | 1.5 | 18 | 24 | 8 | 1.2 | 14 | `Pierce 2` |
-| 5 | Net Caster | คนทอดแห | ranged | 0.4 | 1.5 | 10 | 26 | 8 | 1.5 | 12 | `SplashRadius 3`, `MaxTargets 4`, `SlowFactor 0.5`, `SlowSeconds 2` |
-| 6 | Blowgun Hunter | นักเป่าลูกดอก | ranged | 0.4 | 1.5 | 5 | 24 | 8 | 1.2 | 16 | `PoisonDps 12`, `PoisonSeconds 4` |
-| 7 | War Drummer | มือกลองศึก | ranged support | 0.4 | 1.0 | 0 | 80 | 8 | 1.0 | 15 | `AuraRange 15`, `AuraDamageBonus 0.4` |
-| 8 | Rocketeer | ช่างบั้งไฟ | ranged | 0.4 | 1.0 | 32 | 26 | 8 | 2.5 | 22 | bamboo rocket (bang fai): `SplashRadius 4`, `MaxTargets 4` |
+| 1 | Guard | ทหารดาบโล่ | melee | 4 | 20 | 5 | 40 | 8 | 1.0 | 2 | sword and shield: the tank |
+| 2 | Archer | นักธนู | ranged | 4 | 20 | 7 | 16 | 8 | 1.0 | 18 | — |
+| 3 | Twin Blades | ดาบสองมือ | melee | 4 | 20 | 6 | 40 | 10 | 0.5 | 2 | berserker: fast hits |
+| 4 | Spear Thrower | ทหารพุ่งหอก | ranged | 4 | 15 | 18 | 24 | 8 | 1.2 | 14 | `Pierce 2` |
+| 5 | Net Caster | คนทอดแห | ranged | 4 | 15 | 10 | 26 | 8 | 1.5 | 12 | `SplashRadius 1.5`, `MaxTargets 6`, `Slow 0.5 / 2 s` |
+| 6 | Blowgun Hunter | นักเป่าลูกดอก | ranged | 4 | 15 | 5 | 24 | 8 | 1.2 | 16 | `Poison 12 dps / 4 s` |
+| 7 | War Drummer | มือกลองศึก | support | 4 | 10 | 0 | 80 | 8 | 1.0 | 15 | `AuraRange 15`, `AuraDamageBonus 0.4` |
+| 8 | Rocketeer | ช่างบั้งไฟ | ranged | 4 | 10 | 32 | 26 | 8 | 2.5 | 22 | bang fai rocket: `SplashRadius 2`, `MaxTargets 8` |
 
-| Enemy | Thai | From level | Weight | HP | Damage | Speed | Interval s | Range | Base damage | Trait |
+| Enemy | Thai | From wave | Weight | HP | Damage | Speed | Interval s | Range | Base damage | Trait |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Will-o'-wisp | ผีโขมด | 1 | 1.0 | 12 | 2 | 6 | 1.0 | 2 | 1 | `GroupSize 3` |
 | Krasue | กระสือ | 3 | 0.6 | 20 | 3 | 11 | 1.0 | 2 | 1 | fast |
-| Phi Pop | ผีปอบ | 5 | 0.4 | 45 | 4 | 5 | 1.0 | 2 | 1 | `RegenPerSecond 4` |
-| Pret | เปรต | 8 | 0.25 | 120 | 6 | 3.5 | 1.0 | 2 | 3 | slow, tough, hits the school hard |
-| Yak | ยักษ์ | boss | — | 400 | 20 | 3 | 1.2 | 2 | 5 | `IsBoss`, `Armor 4` |
+| Phi Pop | ผีปอบ | 5 | 0.4 | 45 | 4 | 5 | 1.0 | 2 | 1 | `Regen 4/s` |
+| Pret | เปรต | 8 | 0.25 | 120 | 6 | 3.5 | 1.0 | 2 | 3 | slow, tough |
+| Yak | ยักษ์ | boss | — | 4000 | 20 | 3 | 1.2 | 2.5 | 50 | `Armor 4`, `SplashRadius 2.5`, `MaxTargets 10` |
 
-Level: `BaseCount 24`, `CountPerLevel 4`, `BaseRate 0.8`, `RatePerLevel 0.06`, `MaxRate 3`, `HpGrowth 0.11`, `DamageGrowth 0.07`, `BossEvery 5`.
+Waves: `BaseCount 240`, `CountPerWave 40`, `BaseRate 8`, `RatePerWave 0.6`, `MaxRate 30`, `HpGrowth 0.15`, `DamageGrowth 0.08`, `BossEvery 5`. Maps A, B, C of the previous plan (normalized polylines, gate at the top, school at the bottom center), wave n uses `Maps[(n − 1) % 3]`.
 
-Counters by design: wisp groups → net and rocket areas; Krasue → net slow; Phi Pop's regen → blowgun poison; Pret → spear and high hits; Yak's armor → big hits and poison.
+These are the previous per-body numbers with counts and rates ×10 for the crowd (HP and damage unchanged, base HP and answer effects ×10 to match), area attacks adapted to dense crowds, the boss given an area hit, and enemy growth raised so the run meets a wall that permanent progress moves.
 
-**Balance check** (a JS port of these rules, outside the repo; a simulated player answers one question after another, 5–16 s per question by tier including the feedback, every 5th answer wrong):
+**Balance check** (`myth_sim.js`, a JS port of these rules incl. target spread, caps, run and meta; a simulated player answers continuously, 5–16 s per question by tier, 1 s less after a correct answer because the next question comes at once; every 5th answer wrong unless said otherwise):
 
-- Level 1 is cleared by the Guard alone in ~34 s with no answer (onboarding).
-- Answering the easiest free row first ("spread"), 80 % right: levels 1–10 take 20–30 s and 2–4 correct answers each; level 20 36 s / 4; level 30 57 s / 6; level 40 120 s / 10; level 40 after ~30 min and 168 correct answers. At 60 % right about the same, with a few retries from level 35.
-- Only the hardest free row ("climb"): level 40 after ~23 min and 100 correct answers — the hardest questions give the most per answer, as intended.
-- Only word rows 1–3 (no sentences played): level 40 after ~51 min and 438 correct answers — slower, but never stuck.
-- A player who guesses everything wrong loses the school after 10 wrong answers (−2 each from 20), so guessing does not pay.
+- Wave 1 is cleared by the Guard alone in ~30 s with no answer; ~280 bodies at peak.
+- **First free run, "spread" player (easiest free row first), 80 % right:** the 100-level cap is reached after ~22 min, 123 answers (99 correct), at wave ~34; the run ends at wave 33–34; **239 points**. At 60 % right: cap after ~26 min and 148 answers, same waves.
+- **Later runs** (spending all points on the cheapest ranks): run 2 → wave 36 (265 points), run 3 → 38, run 4 → 40, run 5 → 43, run 6 → 45; about +2–3 waves per restart; ranks 7 on every unit after ~2.4 h of play.
+- **Words only (no sentences played):** cap after ~12 min at wave ~22, run ends at wave 26 (182 points); later runs 31, 35, 39 — slower, never stuck.
+- **"Climb" player (only the hardest free row):** never reaches the cap; hits the strength wall at wave 36 after ~32 min and 84 correct answers.
+- **Paid player (no cap), spread:** wave 49 after ~98 min and 502 correct answers; all caps hit (~3,000 bodies at peak).
+- Free runs peak at ~1,800–2,200 bodies on screen.
+- Guessing does not pay: 10 wrong answers in a row cost the whole base (−20 each from 200).
 
-### 8. Progress, unlocks, stars, demo limit
+### C6. Run, permanent progress, achievements
 
-- `ArmyTierRules.GetState(tier, progress, unlockLevel, hasContent)` → `Available`, `NeedsPreviousLevel`, `NeedsContent` (checked in this order; tier 1 only needs content).
-- `ArmyProgress`: `CurrentLevel = 1`, `BestLevel = 0` (highest cleared), `UnitLevels = {1, 0, 0, 0, 0, 0, 0, 0}`; `Upgrade(tier)` (+1), `Stars(tier, starEvery)`, `StarProgress(tier, starEvery)`, `CompleteLevel(demoMaxLevel)` (`BestLevel = max(BestLevel, CurrentLevel)`; `CurrentLevel++` unless `demoMaxLevel > 0 && CurrentLevel >= demoMaxLevel`; returns whether the demo end was reached), `Normalize(unitCount, demoMaxLevel)` (array length = unit count, Guard ≥ 1, `CurrentLevel ≥ 1` and ≤ the demo limit when on; called after load), static `PickForMerge(account, guest)` (higher `BestLevel` wins, account on a tie or when guest is null).
+**Run** (`RunState`, saved): `Wave` (current), `BestWaveInRun` (highest cleared), `UnitLevels[8]` (Guard starts at 1), `CorrectInRun`, `Streak`. Correct answer on a row → that unit +1 level (+ heal); wrong → base damage. Wave cleared → banner `Wave N cleared` for `WaveBannerSeconds`, next wave with full base HP and the next map, the question panel stays open. School fell → the open question session is closed, the battle stops, the Fell panel: **Try again** (same wave, full HP, levels kept) and **Start over (+N)**; when capped and not unlocked also **Unlock**. Leaving and coming back starts the saved `Wave` from its beginning (a battle in progress is not saved).
 
-### 9. Saves: a field in `ProfileData`
+**Start over** (header button, any time, with a confirmation that shows the points): `points = floor(PointsWaveFactor × W^PointsWaveExponent + PointsPerLevel × L)`, where W = `BestWaveInRun` and L = unit levels gained by answers in the run (sum − 1). Defaults `PointsWaveFactor 1`, `PointsWaveExponent 1.5`, `PointsPerLevel 0.5` → W 10, L 40 → 51; W 25, L 99 → 174; W 34, L 99 → 247; W 50, L 300 → 503. The exponent rewards deeper runs, so restarting early does not pay. Then the run resets to wave 1, Guard 1, others 0; permanent progress stays.
 
-`ProfileData` gets `[JsonProperty] public ArmyProgress ArmyQuiz { get; set; } = new();`; `PlayerDataMerge.MergeProfile` sets `account.ArmyQuiz = ArmyProgress.PickForMerge(account.ArmyQuiz, guest.ArmyQuiz)`. One progress per player for all learn languages (owner's decision).
+**Permanent progress** (`MetaState`, saved): `Points`, `LifetimePoints`, `Ranks[8]`, `Achievements` (ids), `BestWaveEver`, `TotalCorrect`, `TotalSentenceCorrect`, `Restarts`, `BestStreak`. The **Camp** screen (header button; also shown right after Start over) lists the eight unit types with their rank and the next rank's cost; **Upgrade** spends points. Rank r → r + 1 costs `RankBaseCost + RankCostStep × r` (10, 15, 20…), up to `MaxRank 20`; each rank multiplies the unit's damage and HP by `RankMultiplier 1.25` (applies to the next spawns at once). A unit type can be ranked before it is unlocked in the run.
 
-With the battle running, a player can answer every few seconds, so the controller does not save the profile after every upgrade: it marks the progress dirty and saves with `ProfileService.SaveProfileDataAsync` at most once per `SaveIntervalSeconds` (10 s), and always after a cleared level, on Back and on `OnApplicationPause(true)` / `OnApplicationFocus(false)` from the view. The learning logs are still saved after every answer by `SaveProgressAsync`, as in a lesson. Losing up to 10 s of unit levels on a crash is accepted.
+**Achievements** (each once, permanent points):
 
-*Alternative:* its own Cloud Save key — needs new methods in `IDataProvider`, both providers, `LoadAllAsync`/`SaveAllAsync` and the merge; the profile already carries the mascot the same way. No migration: no production users (missing field → defaults).
+| Id | When | Points |
+|---|---|---|
+| `wave_1` | Clear wave 1 | 5 |
+| `wave_10` | Clear wave 10 | 20 |
+| `wave_25` | Clear wave 25 | 50 |
+| `wave_50` | Clear wave 50 | 100 |
+| `first_boss` | Defeat a Yak | 20 |
+| `first_star` | A unit gets its first star | 10 |
+| `full_army` | All 8 units unlocked in one run | 30 |
+| `streak_20` | 20 correct answers in a row | 20 |
+| `answers_100` | 100 correct answers in the game | 20 |
+| `answers_500` | 500 correct answers in the game | 60 |
+| `sentences_50` | 50 correct sentence answers | 40 |
+| `first_restart` | Start over for the first time | 10 |
 
-### 10. Screen: controllers, views, drawing
+A toast shows the achievement and its points; the Camp screen lists all achievements with done / not done.
 
-Assembly-CSharp, `Game/ArmyQuiz/`:
+**Save model** (`MythArmySave` = `RunState` + `MetaState`, `Version 1`) as JSON in the host slot; `MergeRank = LifetimePoints × 1000 + sum of run unit levels`. Saved through `IGameSave.Store` after every answer and wave, `Flush` after Start over, rank upgrades and a purchase.
 
-- `ArmyQuizController : IViewController` — deps `ArmyQuizView`, `ArmyQuizConfig`, `ProfileService`, `ArmyQuizQuestionBuilder`, `ArmyQuestionController`. `Enter()`, `Exit()`, `OnAnswer(int tier, bool isCorrect)`. Owns the `ArmyBattle`, builds `ArmyMap`s from the config. Per tick: `battle.Step(dt)`, `view.Render(battle, map)`, refresh the header (level, enemies left, base HP, total units/s) and a row only when its values or state changed; on `Result` (and no open question) shows the result panel once. Panel button: `Cleared` → `CompleteLevel`, save, new battle (or the demo-end panel); `Fell` / demo end → new battle of the same level.
-- `ArmyQuizView : MonoBehaviour` — header texts, base HP bar, Back button, the Army list with eight `ArmyUnitRowView`, `ArmyQuestionPanelView`, result panel, `ArmyBattleFieldView`; `Init(...)` takes the callbacks (`onTick(float)`, `onAnswer(int)`, `onBack`, `onPanelButton`, `onPause`); `Update` calls `onTick(Time.unscaledDeltaTime)`.
-- `ArmyUnitRowView : MonoBehaviour` — icon, level badge, name, Thai name, question kind line, star count (`★ N`), progress bar (`progress / StarEvery`), `units/s`, damage, Answer button, reason text; `DesignStates` Available / Locked; a short pulse on level up.
-- `ArmyQuestionPanelView : MonoBehaviour` — the panel of §3 (`DesignStates` Word / Sentence, feedback bar states Correct / Wrong), blur backdrop `RawImage` + scrim.
-- `ArmyBlurSnapshot` — the one-shot capture and blur of §3 (render textures released on close).
-- `ArmyBattleFieldView : MonoBehaviour` — on its own nested `Canvas` (only it rebuilds every frame); `ArmyLaneGraphic` draws the road; pooled `Image`s (prewarmed to `MaxUnits` + `MaxEnemies`, `raycastTarget = false`) keyed by body id, sprite by kind, tint while slowed (blue) or poisoned (green); position = `map.PointAt(pos / LaneLength)` in the field rect plus a fixed sideways offset from the id (golden-ratio hash → ±35 % of the road width). Projectiles: pooled images (prewarmed to `MaxProjectiles`), one per attack of a ranged unit (`Range > 4`) when its `AttackCount` grows, flying 0.2 s from the shooter to the target point; if the pool is empty the shot is not drawn.
-- `ArmyLaneGraphic : MaskableGraphic` — one quad per segment plus a square at each joint, width from the field size.
+### C7. Paywall
 
-Maps (normalized, y up, first point = the gate at the top, last = the school at the bottom center); level n uses `Maps[(n − 1) % Maps.Length]`:
+- `RunLevelCap 100`: in the free version the sum of all unit levels in a run cannot pass 100 (the Guard's starting level counts; permanent ranks do not). Product `mytharmy.full` (`IEntitlements.Has`) removes the cap for good.
+- The correct answer that reaches 100 still upgrades its unit; the game then closes the question session and shows the **paywall panel** once: title "Your army reached 100 levels", the price from `GetProduct` (`175 THB` fallback text) on **Unlock forever** (or a disabled **Coming soon** when `CanPurchase` is false), **Start over (+N points)**, **Keep fighting** (closes; the battle goes on with the capped army).
+- While capped, every row's Answer button shows a lock and opens the paywall instead of a question. Learning is not blocked elsewhere: lessons and repetition stay free.
+- `Purchase` → `Success`: the cap is removed at once, rows become available, toast `Unlocked`; `Cancelled` / `Failed`: the paywall stays with a short message. `Entitlements.Changed` from another source (merge, restore) also removes the cap.
+- No in-game currency anywhere; answers stay the only "payment" inside the game.
 
-- A: (0.75,1.00) (0.75,0.72) (0.25,0.72) (0.25,0.42) (0.50,0.42) (0.50,0.08)
-- B: (0.20,1.00) (0.20,0.62) (0.80,0.62) (0.80,0.30) (0.50,0.30) (0.50,0.08)
-- C: (0.50,1.00) (0.50,0.82) (0.15,0.82) (0.15,0.55) (0.85,0.55) (0.85,0.28) (0.50,0.28) (0.50,0.08)
+### C8. Screens and look
 
-`GameInstaller` binds `ArmyQuizConfig` (`FromScriptableObjectResource`), `SentenceQuestionPreparer`, `ArmyQuizQuestionBuilder`, `ArmyQuestionController`, `ArmyQuizController`, `GamesController` and the `ArmyQuizView` / `GamesView` scene references.
+- Portrait, phone first, also a centered column on desktop. **Run screen**: header (Back, wave, enemies left, Start over, Camp), battle field (top half, `RawImage` of the renderer) with the base HP bar under it, the **Army** list (eight `UnitRowView`: icon with level badge, name + Thai name, question kind line, `★ N`, progress bar of 10, units/s, damage, rank pips, Answer button / lock / reason). The question panel is the host's, opened over the Army area (`IQuestionService.Open(preset, armyArea)`); the row's **close** button is the panel's ✕, so the player can switch rows at any time. Panels: Fell, Paywall, Start-over confirmation; screens: Camp (ranks + achievements).
+- Tier presets (`MythArmyConfig.Presets`, same as the previous plan): 1 Guard Select Word, Thai word + sound, 4 translations; 2 Archer translation → 6 Thai words; 3 Twin Blades sound only → 6 translations; 4 Spear Thrower 2 places, 0 extra; 5 Net Caster 3 places, 2 extra; 6 Blowgun Hunter 3 places, 3 extra, no transliteration; 7 War Drummer 4 places, 3 extra, no transliteration; 8 Rocketeer sound only, 4 places, 4 extra, no translation. Row availability: tier N > 1 needs tier N−1 at `UnlockLevel` and `GetAvailability(preset) == Available`; the reason text comes from the availability.
+- **Art: top-down and cartoony.** Bodies seen from above (a slight tilt allowed for readability), bold outlines, round shapes, team rims (warm for the army, cool and ghostly for enemies), readable at 16–24 px on a phone; 64 px atlas cells, projectiles 32 px. **No guts, no blood, no blood decals or splatter, no corpses**: a death is a small puff of smoke or a sparkle, a ghost fades into a wisp. Krasue is a floating head with a glowing ribbon, no organs. No religious objects (no spirit houses, no temple guardians). Thai old-soldier clothes (pha chong kraben, sash), no real-army insignia. The school hut (base) and the bamboo-grove gate in the same top-down style; the road on grass with a few props.
+- UI screens are drawn in Chang's Penpot file (page "Myth Army") with the library colors and fonts, then built by hand as prefabs in MythArmy (no shared builder); fonts and colors at runtime from `IGameTheme`.
+- Texts via `IGameLocalization` with English fallbacks in code; the keys are rows of Chang's sheet (tasks.md §20).
 
-### 11. Look
+### C9. Names (Myth Army direction)
 
-- **Penpot (source of truth), drawn by the executor** with the Penpot MCP, or through the REST `update-file` route when the MCP does not connect (named snapshot first; rules in the project memory: `shapes: []`, identity transforms, del+add to move). Library colors and fonts only, nothing like the reference game's look:
-  - `TabBar`: fifth tab `Games` with `icon / games`, variant `TabBar/Games` (and the other four variants updated to five tabs);
-  - screen `Games · List` (title, list with the Word Army card), component `GameCard` (Available, Locked; Demo label layer);
-  - screen `Army · Battle` (header with Back, level, enemies left; battle field placeholder frame; base HP bar; `Army` title with total units/s; eight rows; result panel), component `ArmyUnitRow` (Available, Locked), `ArmyResultPanel` (Cleared, Fell, DemoEnd);
-  - screens `Army · Question — Word` and `Army · Question — Sentence` (the battle screen with the panel open over the blurred list), components `ArmyQuestionPanel` (Word, Sentence) and `ArmyFeedbackBar` (Correct, Wrong); the panel uses `OptionCard` and `WordChip` instances, adding a smaller size variant of them if the default does not fit.
-  - Previews are exported (`export_shape`) to the scratchpad and listed in the task report and the PR for Roman's review; the import is not blocked on it.
-- Then the normal import and a new `BuildArmyQuiz()` and `BuildGames()` in `Editor/DesignSystem/DesignViewsBuilder.ArmyQuiz.cs` (partial, like `.Login.cs`), making `Views/ArmyQuizView.prefab` and `Views/GamesView.prefab` (buttons, hidden sample rows, `ArmyBattleFieldView` on the placeholder, `LocalizedTMPText` keys).
-- **Art** (SVG, warm thick-outline storybook style of `Tools/WordImages/STYLE.md`, no background vignette, transparent, original drawings), in `Assets/Project/UI/Vectors/ArmyQuiz/`, imported as small textured sprites (128 px; projectiles 64 px):
-  - units: Guard (Thai soldier with a dha sword and a round shield), Archer, Twin Blades (two swords, headband), Spear Thrower, Net Caster (round cast net, hae), Blowgun Hunter, War Drummer (a big war drum), Rocketeer (bamboo bang fai rocket); dressed in simple old Thai soldier clothes (pha chong kraben, sash), no real-army insignia;
-  - enemies: will-o'-wisp (a small greenish flame with eyes), Krasue (a floating head with a glowing ribbon instead of organs — no gore), Phi Pop (a hunched grinning ghost), Pret (a very tall thin ghost with a tiny mouth), Yak (a big folk-tale ogre with tusks and a club — not a copy of a temple guardian statue);
-  - the school hut (Kru Chaang's school, the base), the gate (a dark bamboo grove arch; no spirit house or other religious object), projectiles (arrow, spear, net, dart, rocket), a star.
-- Texts: `ArmyQuiz.*` and `Games.*` keys in the `Lobby` sheet (list in tasks.md).
+Working title everywhere: **Myth Army**. Options for the final name:
 
-### 12. Tests and the first assembly definition
+| Name | Thai subtitle idea | Note |
+|---|---|---|
+| Myth Army | กองทัพตำนาน (kong thap tamnan, "army of legends") | short, says what it is |
+| Kru Chaang's Myth Army | กองทัพตำนานครูช้าง | ties it to the app's mascot |
+| Mythguard | ผู้พิทักษ์ตำนาน ("guardians of legends") | one word, defense feel |
+| Myth March | เดินทัพตำนาน ("the legend march") | movement, the crowd on the road |
+| Legends of the Night Road | ศึกตำนานผี ("battle of ghost legends") | leans on the folk-tale ghosts |
 
-`Assets/Project/Tests/EditMode/Chang.ArmyQuiz.Tests.asmdef` (Editor only, `UNITY_INCLUDE_TESTS`, references `Chang.ArmyQuiz.Core`, `UnityEngine.TestRunner`, `UnityEditor.TestRunner`, `nunit.framework.dll`). Only the core is unit-tested; the question panel, the Games tab and the views are checked by hand in the Editor and in WebGL. Recorded as ADR 0002 (first `.asmdef`: only for code that is plain C# and needs tests; the rest stays in `Assembly-CSharp`).
+The Thai subtitles need a native speaker's check before release.
 
-### 13. Docs
+### C10. Tests (MythArmy)
 
-- New `Docs/army-minigame.md`: the loop, units and enemies, tiers and difficulty levers, formulas, config fields, maps, how to tune, demo limit, what is saved; row in `Docs/README.md`.
-- `Docs/architecture.md`: `ArmyQuizState` in the GameFSM diagram and table, the Games tab, `GameInstaller` bindings, the screens in the UI table, `SentenceQuestionPreparer` / `SentenceAnswerChecker`, "the project has no `.asmdef`" → the one exception.
-- `Docs/learning-logic.md`: minigame answers count like lesson answers without a hint; no demonstrations there; tier presets override the mark presentation; `HiddenWordsCount` and `ExtraMixWordsCount`.
-- `Docs/save-and-auth.md`: `ProfileData.ArmyQuiz`, the merge rule, the debounced save.
-- `Docs/ui-design-system.md`: the fifth tab, the new screens, components and states, the blur backdrop, the battle field drawn at runtime like the mascot.
-- `Docs/glossary.md`: Word Army, Games tab, Tier, Unit, Star, the enemy names. `Docs/known-issues.md`: the Tests item (EditMode tests now exist for the minigame core). `Docs/decisions/0002-first-assembly-definition.md` + its row.
+- `MythArmy.Core.Tests`: stats, horde, map, every system of C3 with small test settings, caps, target spread, determinism, balance smoke tests on the defaults, run/meta (points formula, rank costs and effect, restart reset, cap), achievements, save model round trip.
+- `MythArmy.Game.Tests` (with `FakeGameHost`): `RunController` — row states from availability, a correct answer upgrades and heals, wrong damages, the cap opens the paywall and blocks rows, purchase removes the cap, Start over converts to points, Fell closes the session, the save slot is stored.
+- Manual: `DevScene` and `StressScene` in the Editor and a local WebGL build of the MythArmy project.
 
-## Monetization (out of scope, the owner's direction)
-
-Recorded so later work starts from it; nothing of it is built now:
-
-- Games are offered in a **demo mode**. Full access (for example after passing some level) and in-game purchases are to be designed later. The only hook now is `ArmyQuizConfig.DemoMaxLevel` (0 = off) and the Demo label on the card.
-- Inside a game nothing is paid with an in-game currency: **the payment is always answering questions**.
-- Some things may later be sold for real money, typically special "diamonds". What they buy, prices, stores (WebGL, Android, iOS, Telegram) and the account link are open.
+---
 
 ## Risks / Trade-offs
 
-- [The battle runs during a question, so slow readers fall behind] → that is the owner's intent ("the longer you think, the slower the progress"); a wrong answer costs only 2 of 20 HP and a correct one heals 1; levels are retried without losing units.
-- [Too little long content for tiers 7–8 (18 sentences with ≥ 4 words, must be played first)] → difficulty comes from levers other than length (§5); rows say "learn sentences of 4+ words".
-- [Guessing on Select Word] → 4–6 options, −2 base HP per wrong answer and a −3 mark that makes the word due sooner.
-- [A question loads its sounds while the battle runs (a short "loading" in the panel on a cold cache)] → played words are usually cached by Addressables; one small provider per question.
-- [`ScreenCapture.CaptureScreenshotIntoRenderTexture` may behave differently on WebGL (flip, unsupported on old devices)] → checked in the WebGL build; the scrim alone is the fallback.
-- [Moving the sentence preparation and check out of `PagesState` / `SentenceSelectWordState` could change lessons] → code moved as is, checked by playing a Learn and a Repetition sentence lesson before and after.
-- [Front-only targeting looks simple] → reads as a crowd brawl at the front line; areas and pierce add variety; cheap.
-- [Canvas rebuild of ~160 images per frame on WebGL (bodies + projectiles)] → nested canvas, no raycast, no layout groups inside the field, caps in the config; checked in the WebGL build with the profiler.
-- [Profile save traffic] → debounced to one save per 10 s at most (§9).
-- [First `.asmdef` in the project] → small and leaf-only; ADR explains when to add another.
-- [Folk-tale ghosts may feel scary or sensitive] → friendly-spooky drawings, no gore, no religious objects; open question for the owner.
+- [The game's code ships inside Chang's build; a fix needs an app release] → acceptable: Chang releases often on the web; the alternative (runtime code) is far riskier (A1).
+- [Version skew: Chang's Addressables bundles built against another game version] → bump the tag, rebuild content and app in the same release; `SdkMajor` check disables incompatible games.
+- [Git URL packages need SSH access on the build machine] → the same as the existing submodules; repo visibility is an open question.
+- [The host's blur snapshot also captures the live battle field] → only the Army area is cropped; the field above stays live.
+- [Client-written entitlements can be faked] → fine for the dev unlock; real providers (follow-up) validate on a server and write protected data.
+- [Free players at the cap may feel blocked] → lessons stay free, Start over gives points and a stronger next run, the price is low and one-time.
+- [Exponential enemy growth makes walls steep] → permanent ranks are multiplicative too, so each restart moves the wall by a few waves; all numbers in the config.
+- [3,000 bodies on a weak phone] → caps in the config, measured in `StressScene`; the renderer can drop projectiles and puffs first.
+- [Front crowding looks like a blob] → target spread, sideways offsets, walk bob; it reads as a crowd brawl.
+- [Moving sentence code out of `PagesState` could change lessons] → moved as is, checked by playing a Learn and a Repetition sentence lesson before and after.
+- [Folk-tale ghosts may feel scary] → cartoony top-down drawings, no gore, no blood.
+- [Three repos to keep in step] → small SDK, semver tags, a fake host so the game never needs Chang to run.
 
 ## Migration Plan
 
-- No data migration (no production users). Old profiles get the default progress.
-- Ships with the next normal build: Editor → local WebGL build → `dev` → `staging` → production (`Docs/build-and-deploy.md`). Localization rows must be in the sheet and downloaded before the release build.
-- Rollback: Cloudflare Pages rollback; the extra profile field is ignored by an older client.
+- No data migration (no production users); missing fields get defaults.
+- Order: SDK `v0.1.0` → Chang host and MythArmy in parallel → MythArmy `v0.1.0` → Chang integration → local WebGL → `dev` → `staging` → production (`Docs/build-and-deploy.md`), with the localization rows downloaded before the release build. Production shows "coming soon" on the unlock until a purchase follow-up lands.
+- Rollback: Cloudflare Pages rollback; the extra profile fields are ignored by an older client; removing the catalog entry hides the game.
 
 ## Decisions made without the owner (please review)
 
-1. **Tier mapping and difficulty levers** (§5): word rows 1–3 differ by options, direction and audio-only; sentence rows 4–8 by places (2–4), extra wrong words (0–4), transliteration and an audio-only last row. At most 4 places, because only 4 sentences have 5–6 words.
-2. **Units** (§7): of the owner's list, the four invented ranged units are cut to three (Blowgun Hunter, War Drummer, Rocketeer) to reach 8 units in total (2 melee + 6 ranged); see Open Questions.
-3. **Unit order**: Guard, Archer, Twin Blades, Spear Thrower, Net Caster, Blowgun Hunter, War Drummer, Rocketeer — melee and ranged mixed so early rows already have both.
-4. **Enemies** (§7): will-o'-wisp, Krasue, Phi Pop, Pret and the Yak boss, joining at levels 1, 3, 5, 8 and every 5th level; each one counters one unit mechanic.
-5. **Answer effects apply at Check**, not at Continue, so the battle reacts at once. Continue after a correct answer closes the panel; after a wrong one it shows a new question of the same tier. Closing before Check costs nothing.
-6. **A wrong answer can make the school fall** (it is base damage like any other).
-7. **The tier preset overrides the mark-based presentation** (direction, transliteration); the marks change as usual.
-8. **No picture** in the compact question.
-9. **Stars grow damage and HP linearly** (+50 % of the base per star), see §7.
-10. **Per-kind cap** of 15 living units, so one row cannot fill the whole field.
-11. **Unlock**: tier N when tier N−1 reaches level 3. The Guard starts at level 1.
-12. **Levels** endless, three maps in turn; losing restarts the level; unit levels are never lost; no reward for clearing except the next level.
-13. **An answer finished after the level ended still counts**; the result panel waits for the question panel.
-14. **Profile save** at most once per 10 s plus on level end, Back and app pause.
-15. **Blur** as a one-shot snapshot with a scrim fallback.
-16. **Games tab** between Repeat and Profile; `DemoMaxLevel` off (0) for now.
-17. Names: game "Word Army", base = Kru Chaang's school, gate = a bamboo grove arch.
-18. Numbers in §7 are a first guess; tuning happens in the config asset.
+1. **Architecture** (A1): games are UPM packages consumed by git URL with tags, plus a separate tiny SDK repo; no runtime code loading.
+2. **Repo and package names**: `DeMoZ/ChangGamesSdk` (`com.kruchaang.games.sdk`, namespace `KruChaang.Games`) and `DeMoZ/MythArmy` (`com.kruchaang.mytharmy`, namespace `MythArmy`).
+3. **The question panel lives in the host** (A5); the game sends presets and a screen area.
+4. **ECS**: a custom struct-of-arrays world with fixed systems and one batched dynamic mesh into a render texture (C2–C4); no Unity Entities, no third-party ECS.
+5. **Caps**: 1,500 units, 400 per kind, 1,500 enemies, 600 projectiles, 300 puffs.
+6. **Crowd scale**: counts and rates ×10 of the previous plan; target spread 16.
+7. **Waves** replace battle "levels"; a cleared wave goes on to the next wave automatically after a banner; the question panel stays open across waves.
+8. **School fell** closes the open question and offers Try again / Start over (/ Unlock when capped).
+9. **Correct answer → next question after a 0.5 s right state**, no Continue tap; a wrong answer still shows the right answer and waits for Continue.
+10. **Points per restart** `floor(W^1.5 + 0.5 L)`; **ranks** cost `10 + 5r`, ×1.25 damage and HP each, max 20; ranks buyable any time in the Camp.
+11. **Cap counts the Guard's starting level**; at the cap the Answer buttons open the paywall and the battle keeps running.
+12. **Achievements**: the 12 of C6.
+13. **Purchases**: dev unlock only in this change; release builds show "coming soon"; real providers in three follow-ups (A6).
+14. **Entitlement stored in the profile** (local + Cloud Save), merged as a union.
+15. **Save slot merge** by `MergeRank` (lifetime points first).
+16. **Game texts in Chang's `Lobby` sheet** (`MythArmy.*`), English fallbacks in the game code.
+17. **Game UI built by hand** in MythArmy from Penpot designs; fonts and colors from the host theme.
+18. **Rendering into a render texture with a command buffer**, no camera or layers.
+19. **Game assets in a remote Addressables group of Chang**, downloaded on first open.
+20. Unit order, enemy set, tier presets and the "no picture, no hint, no demonstration" rules are kept from the previous plan.
 
 ## Open Questions
 
-- Final name of the minigame (Word Army is a working title).
-- The owner's list named four invented ranged units ("(f)–(i)") but also "8 units"; this plan has 8 (three invented). Should a ninth unit be added? A ready idea: Slingshot Boy (knockback: pushes the front enemy back a little), one more config entry and row.
-- Which level should end the demo (`DemoMaxLevel`), and what does the player see then (a message only, or a link to the future full version)?
-- After a correct answer: close the panel (planned) or ask the next question of the same row at once?
-- Is the one-shot blur enough, or is a plain dim fine?
-- Are the folk-tale ghosts (especially Krasue and Phi Pop) right for the app's audience, drawn friendly-spooky?
-- How many stars should a row show before switching to `★ N` (planned: always `★ N`)?
-- Tab order: Games before Profile (planned) or elsewhere?
+- Final name (C9) and a native check of the Thai subtitle.
+- Repo visibility: SDK and MythArmy public or private? (Private works for Roman's machine over SSH, like the submodules.)
+- Purchases: order of the follow-ups (web first? mobile first?), and whether an unlock bought on one platform should unlock the others (store rules on iOS may limit how this is offered). Does a guest need to sign in before buying (planned for the real providers: yes)?
+- Price on each store: 175 THB may not be an exact App Store price point; Telegram needs a price in Stars.
+- Should the run continue across sessions as planned (saved wave and levels), or should leaving the game end the run?
+- Is a 0.5 s "right" state before the next question fine, or should it be truly instant?
+- Should Camp ranks be buyable only between runs (planned: any time)?
+- Game texts: a separate localization sheet for minigames instead of `Lobby`?
+- Which tab position for Games (planned: before Profile)?

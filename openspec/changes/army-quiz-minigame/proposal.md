@@ -2,53 +2,58 @@
 
 ## Why
 
-KruChaang has lessons and spaced repetition, but nothing that rewards coming back to practise beyond the marks. The owner wants "games inside the game": a first minigame that turns answering questions into visible progress. It copies the *genre* of an idle lane-defense game (a horde walks a winding road to your base, your units spawn at a steady rate and fight it, levels get harder), but the only economy is learning: **a correct answer grows a unit**. Each of the eight unit rows asks a question of its own difficulty, getting harder down the list, so harder questions give stronger units. The battle never stops for a question: the longer the player thinks, the slower the progress.
+KruChaang has lessons and spaced repetition, but nothing that rewards coming back to practise beyond the marks. The owner wants "games inside the game": minigames that turn answering questions into visible progress, developed independently of the Chang project and plugged into it. The first one, **Myth Army** (working title), copies the *genre* of an idle lane-defense game: a horde walks a winding road to your base, your units spawn at a steady rate and fight it, waves get harder. The only economy is learning: **a correct answer grows a unit**. Each of the eight unit rows asks a question of its own difficulty, so harder questions give stronger units. The battle never stops for a question: the longer the player thinks, the slower the progress. A roguelite loop (run progress, permanent progress on restart, achievements) and a one-time unlock of the 100-level free cap give it a long life and a first, honest monetization.
 
 Issue: https://github.com/DeMoZ/Chang/issues/132
 
 ## What Changes
 
-- New **Games** tab in the lobby tab bar (Words, Sentences, Repeat, Games, Profile) with a scrollable list of game cards; the first card is the minigame **Word Army** (working title, see design.md → Open questions), marked Demo while a demo limit is set.
-- The minigame screen (portrait, phone first, also works in a desktop browser):
-  - top half: a battle field with a winding road, enemies walking from the gate to Kru Chaang's school, units walking out of the school to meet them; base HP bar, level number, enemies left;
-  - bottom half: an **Army** list of eight unit rows (icon, level, name and Thai name, question kind, stars, a progress bar of 10 correct answers, units/s, damage) with an **Answer** button instead of a price button;
-  - a result panel (cleared / school fell / demo end) with one button.
-- Answering: the Answer button opens a compact question panel in place of the Army list, which is shown blurred behind it; the battle keeps running. The panel follows the lesson exercises (pick or place, Check, right/wrong with the right answer, Continue). No demonstrations and no hints in the minigame.
-- Progression: a correct answer raises the unit's level by 1, which raises only its spawn rate; every 10 correct answers give the unit a star with a damage and HP step. A correct answer restores base HP, a wrong one takes base HP away and the next question of the same row is shown. No cooldown.
-- Eight Thai-styled units: Guard (sword and shield) and Twin Blades (berserker with two swords) fight in melee; Archer, Spear Thrower (hits two in a row), Net Caster (a round fishing net that slows and deals small damage), Blowgun Hunter (poison), War Drummer (raises the damage of nearby units) and Rocketeer (a bamboo bang fai rocket with an area hit) fight at range.
-- Enemies are original drawings of characters from Thai folk tales, each with one trait: will-o'-wisp (Phi Khamot, groups), Krasue (fast), Phi Pop (regenerates), Pret (tough, hits the school hard) and the Yak boss (armor) every fifth level. Nothing is taken from the reference game: no names, art, icons, levels or UI look.
-- Question tiers: rows 1–3 ask Select Word questions (Thai → translation with 4 options; translation → Thai with 6; sound only with 6); rows 4–8 ask Build Sentence questions placing 2, 3, 3, 4 and 4 words with more wrong words among the choices, then no transliteration, and in the last row sound only. A sentence may be longer than the words to place but never shorter. Questions use only played words and sentences, due ones first, and count for learning exactly like lesson answers (logs, marks, repetition schedule).
-- Levels: each level sends a horde; killing it clears the level and opens the next one (more and stronger enemies, a road from three maps in turn); losing all base HP restarts the level. Unit levels and stars are never lost.
-- Demo hook only: a demo level limit in the config (off by default). No in-game currency and no purchases; monetization is future work (direction recorded in design.md).
-- Saved per player, shared by all learn languages: current level, best level, unit levels (cloud and local, with the profile). A battle in progress is not saved.
-- Shared lesson code: the sentence preparation moves out of `PagesState` into `SentenceQuestionPreparer` and the sentence answer check out of `SentenceSelectWordState` into `SentenceAnswerChecker`, unchanged for lessons, so the minigame asks and checks sentences exactly like a lesson; the preparer learns to hide an exact number of words and to add a number of wrong words.
-- The project gets its first EditMode tests (battle simulation, stats, horde, progress, tier rules), in a small separate assembly.
-- Docs: a new page `Docs/army-minigame.md`, plus updates to `architecture.md`, `learning-logic.md`, `save-and-auth.md`, `ui-design-system.md`, `glossary.md`, `known-issues.md`, `README.md`, and an ADR about the first assembly definition and tests.
+The work is split across three repositories (design.md Parts A–C):
+
+**Chang — the host (this repo):**
+- New **Games** tab in the lobby tab bar (Words, Sentences, Repeat, Games, Profile) with a scrollable list of game cards from a games catalog; Myth Army is the first card.
+- Minigames are UPM packages (git URL with a tag) that implement a small **minigame SDK**; Chang implements the host side: loading a game (its assets from a remote Addressables group), launching it full screen, pausing, leaving back to the Games tab.
+- Host services for games: a **save slot** per game in the player profile (local + cloud, merged on sign-in), a **question service** that asks lesson-style questions from the player's played words and sentences in a compact panel over an area the game chooses (blurred backdrop, no hints, no demonstrations, answers count for learning exactly like lessons, a correct answer goes straight to the next question of the same kind, close any time), **entitlements** saved to the account with a purchase interface (dev/test unlock only in this change), localization, audio and theme (fonts, colors).
+- Shared lesson code: the sentence preparation moves out of `PagesState` into `SentenceQuestionPreparer` and the sentence check out of `SentenceSelectWordState` into `SentenceAnswerChecker`, unchanged for lessons; the preparer learns to hide an exact number of words and to add wrong words.
+- First assembly definitions and EditMode tests in Chang (host rules), an ADR, docs.
+
+**ChangGamesSdk — the contract (new repo):** interfaces and data types (`IMinigame`, `IGameHost`, `IGameSave`, `IQuestionService`, `IQuestionSession`, `IEntitlements`, `IGameLocalization`, `IGameAudio`, `IGameTheme`, `MinigameDefinition`, `QuestionPreset`…) and a fake host so games run standalone.
+
+**MythArmy — the game (new repo, own Unity project and OpenSpec):**
+- Battle on a winding road with **thousands of bodies** (caps 1,500 units and 1,500 enemies), built on a custom data-oriented ECS (struct-of-arrays + systems) with one batched mesh per frame; works on WebGL, Android, iOS and Telegram.
+- Eight Thai-styled units (Guard, Archer, Twin Blades, Spear Thrower, Net Caster, Blowgun Hunter, War Drummer, Rocketeer) and five folk-tale enemies (will-o'-wisp, Krasue, Phi Pop, Pret, Yak boss), drawn **top-down and cartoony, no guts, no blood, no splatter**.
+- Waves without an end; a correct answer raises a unit's level (spawn rate), every 10 levels a star (damage and HP); wrong answers hurt the school.
+- **Run and permanent progression:** unit levels are run progress and burn on **Start over**; Start over converts the run into permanent points (more for deeper runs); achievements give points too; points buy permanent ranks per unit type.
+- **Paywall:** the free version caps a run at 100 unit levels in total; a one-time 175 THB unlock removes the cap; restarting is always the free alternative. No in-game currency.
 
 Out of scope:
 
-- Monetization: in-game currency, prices, shop, real-money "diamonds", ads, full-version unlock (only the demo level limit hook is built).
-- Prestige, heroes, turrets, abilities (airstrike etc.), the AUTO button, boosts.
-- Offline / idle progress while the minigame is closed; saving a battle in progress.
-- Other games in the Games tab.
+- Real payment providers (Google Play, App Store, web checkout, Telegram Stars) and server-side receipt validation — follow-up changes; this change ships the purchase interface with a dev/test unlock.
+- Runtime code download or hot-update of games; other games in the Games tab.
+- In-game currency, "diamonds", ads, boosts, heroes, turrets, abilities, the AUTO button.
+- Offline / idle progress while the game is closed; saving a battle in progress.
 - New question types (typing, tones, script matching) and new long sentences in the content.
-- Sounds and music for the battle.
-- Leaderboards and achievements.
+- Sounds and music for the battle; leaderboards.
 - Fixing the hint on the sentence page (known issue): the minigame has no hints at all.
+- A design-system builder shared with games.
 
 ## Capabilities
 
 ### New Capabilities
-- `army-minigame`: the Games tab and the Word Army minigame — entry, battle on a road map, units, enemies and their mechanics, question tiers in the compact panel and how an answer changes units and base HP, levels, win/lose, demo limit, what is saved.
+- `games-host`: Chang's Games tab, game catalog and loading, the save slot, the question service and its compact panel, entitlements with the dev unlock, and the host side of localization, audio and theme.
+- `games-sdk`: the contract package between Chang and a minigame, and its fake host. Planned here; moves to the `DeMoZ/ChangGamesSdk` repo at bootstrap and is removed from this change before archive.
+- `myth-army`: the Myth Army game — battle, units, enemies, waves, tiers, run and permanent progression, achievements, paywall, look. Planned here; moves to the `DeMoZ/MythArmy` repo at bootstrap and is removed from this change before archive.
 
 ### Modified Capabilities
 <!-- none: the only existing spec is webgl-page-loading, which this change does not touch -->
 
 ## Impact
 
-- New code: `Assets/Project/Scripts/Game/ArmyQuiz/` (controllers, views, question panel, question builder, blur snapshot), the pure-C# battle core `Assets/Project/Scripts/Game/ArmyQuiz/Core/` with its own assembly definition, `Game/MainTabs/GamesScreen/` (Games tab), `Services/SentenceQuestionPreparer.cs`, `Game/Core/SentenceAnswerChecker.cs`; EditMode tests in `Assets/Project/Tests/EditMode/`.
-- Changed code: `GameFSM` / `StateType` (new state), `MainTabType`, `MainUiView`, `LobbyController`, `LobbyState`, `PagesState` and `SentenceSelectWordState` (code moved to the shared classes), `SentenceSelectWords` (two fields), `RepetitionService` (played checks, sentence filter by word count), `ProfileData` and `PlayerDataMerge` (saved minigame progress), `GameInstaller`, `DesignViewsBuilder.Screens.cs` (five tabs).
-- Assets: `Game.unity` (new views), `Assets/Project/Resources/ArmyQuizConfig.asset`, a UI blur shader and material, new SVG sprites; Penpot: the five-tab `TabBar`, the Games screen and card, the battle and question screens and components, drawn by the executor → generated prefabs and views.
-- Localization: new `ArmyQuiz.*`, `Games.*` and `Lobby.Tab.Games` keys for the `Lobby` sheet (rows listed in tasks.md for the owner to add; CSVs are not edited).
-- Performance: up to ~120 moving sprites and 40 projectiles on one nested canvas in WebGL; capped and pooled; the blur costs one snapshot per opened question.
-- Saves: a new field in the profile, saved at most every 10 s; no migration (no production users yet).
+- **Chang new code:** `Assets/Project/Scripts/Game/Games/` (catalog, host config, `MinigameHostController`, `ChangGameHost`, save, questions with the panel and blur, purchases), `Game/Games/Core/` with `Chang.Games.Core.asmdef`, `Game/MainTabs/GamesScreen/`, `Game/FSM/GameFSMStates/MinigameState.cs`, `Services/SentenceQuestionPreparer.cs`, `Game/Core/SentenceAnswerChecker.cs`; EditMode tests in `Assets/Project/Tests/EditMode/`.
+- **Chang changed code:** `GameFSM` / `StateType`, `MainTabType`, `MainUiView`, `LobbyController`, `LobbyState`, `PagesState`, `SentenceSelectWordState`, `SentenceSelectWords`, `RepetitionService`, `ProfileData`, `PlayerDataMerge`, `GameInstaller`, `DesignViewsBuilder.Screens.cs`.
+- **Chang packages and assets:** `Packages/manifest.json` gets the SDK and Myth Army git URLs; `GamesCatalog.asset`, `GamesHostConfig.asset`, a remote Addressables group `Games`, the UI blur shader, `MinigameRoot` and new views in `Game.unity`; Penpot: five-tab `TabBar`, the Games screen and card, the question panel, and a "Myth Army" page for the game's screens.
+- **New repos** (created by the owner): `DeMoZ/ChangGamesSdk`, `DeMoZ/MythArmy`.
+- **Localization:** new `Games.*`, `Question.*`, `Lobby.Tab.Games` and `MythArmy.*` keys for the `Lobby` sheet (rows listed in tasks.md; CSVs are not edited).
+- **Performance:** up to ~3,000 bodies plus 600 projectiles drawn in three draw calls into a render texture; the blur costs one snapshot per shown question.
+- **Saves:** `ProfileData.Games` (one slot per game) and `ProfileData.Entitlements`; no migration (no production users).
+- **Build size:** the game's code is in the app build; its art downloads on first open.
