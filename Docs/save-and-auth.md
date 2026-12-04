@@ -3,7 +3,7 @@
 ## Player data (`Scripts/Profile/`)
 
 - `PlayerProfile`:
-  - `ProfileData`: `Name`, `Gender`, `Mascot` (`MascotLook`: an option index per mascot part, see [ui-design-system.md](ui-design-system.md#mascot)), `LearnLanguage` (Thai by default), `NativeLanguage`, `UnityCloudSavePlayerId`, `UtcTime`;
+  - `ProfileData`: `Name`, `Gender`, `Mascot` (`MascotLook`: an option index per mascot part, see [ui-design-system.md](ui-design-system.md#mascot)), `LearnLanguage` (Thai by default), `NativeLanguage`, `UnityCloudSavePlayerId`, `UtcTime`, `Games` and `Entitlements` (see [Minigames](#minigames-save-slots-and-entitlements));
   - per language, `ProgressData<VocabularyQuestLog>` and `ProgressData<SentenceQuestLog>`, with a log per word or sentence key (see [learning-logic.md](learning-logic.md#mark)).
 
 ## Storage (`Scripts/Services/SaveLoad/`)
@@ -76,6 +76,41 @@ Merge rules (`PlayerDataMerge`), the account data is the base and is never repla
   the guest's local data is deleted, and the load takes the merged data from the cloud.
 
 The guest anonymous account is left as it is (it can't be deleted without signing in to it).
+
+## Minigames: save slots and entitlements
+
+Minigames (see the games host, change `army-quiz-minigame`) keep their data in the profile, so it is saved locally and to
+Cloud Save with `ProfileData` and follows the account to every device.
+
+- `ProfileData.Games`: one `GameSaveSlot` (`Version`, `MergeRank`, `Json`) per game id. There is one slot per player, shared by
+  all learn languages. The host never parses `Json`.
+- `GameSaveService` (`Scripts/Game/Games/`, `IGameSave` for one game id): `Load()` returns the slot or an empty one, never null;
+  `Store(slot)` keeps it in memory and marks it dirty. The host calls `Tick(deltaTime)` every frame: a dirty slot is saved with
+  `ProfileService.SaveProfileDataAsync` once `GamesHostConfig.SaveIntervalSeconds` (10) have passed since the first `Store`, so
+  several `Store` calls within the interval cause one save. `Flush()` saves at once; the host also flushes on exit and on app pause.
+- `ProfileData.Entitlements`: a list of `EntitlementRecord` (`ProductId`, `Source`, `GrantedAtUtc`). An unlock is kept on every device of the
+  account and counts on every platform (web, Android, iOS, Telegram), whichever store sold it.
+- Merge (`PlayerDataMerge.MergeProfile`, guest into an existing account): per game id the slot with the higher `MergeRank` wins, the
+  account slot on a tie (`GameSlotMerge`); entitlements are a union by product id (`EntitlementMerge`), so a guest-only unlock ends up in the
+  account.
+- A profile saved before these fields exist loads with an empty `Games` and `Entitlements`; no migration.
+
+### Purchases
+
+`EntitlementService` (`IEntitlements`) works over `ProfileData.Entitlements`; the product list and the dev price text are in
+`Assets/Project/Resources/GamesHostConfig.asset`. The price text always comes from the `IPurchaseProvider`.
+
+- **Sign-in before buying.** A guest (no username and no external identity, `PlayerAccountState.IsGuest`) gets `NeedsSignIn = true` in
+  `GetProduct`, and `Purchase` returns `PurchaseResult.NeedsSignIn` without calling the provider. The game then calls
+  `IGameHost.RequestSignIn()`: the host saves, leaves the game and opens the guest upgrade card on the Profile tab (see
+  [Guest upgrade](#guest-upgrade-keep-the-guest-progress)); the guest data is kept or merged by the rules above.
+- **Dev unlock only.** In the Editor and in development builds (`UNITY_EDITOR || DEVELOPMENT_BUILD`) `DevPurchaseProvider` grants the
+  product at once with `Source = "dev"` and shows the config price text (`175 THB`, the intended web price). In release builds
+  `UnavailablePurchaseProvider` is bound: `CanPurchase = false`, a purchase returns `NotAvailable`, no payment is taken.
+- Editor only: **Chang → Games → Grant mytharmy.full** / **Revoke mytharmy.full** (Play mode, any player including a guest).
+- Why real purchases are a follow-up: each platform needs its own store setup (Google Play Billing, App Store, a web checkout,
+  Telegram Stars) and server-side receipt validation, because a client-written Cloud Save entry can be faked. Providers plug in
+  behind `IPurchaseProvider` without changing games.
 
 ## External providers
 

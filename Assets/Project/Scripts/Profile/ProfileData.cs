@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using Chang.Games;
+using KruChaang.Games;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using UnityEngine;
@@ -51,6 +54,12 @@ namespace Chang.Profile
         [field: SerializeField]
         public Languages LearnLanguage { get; set; } = Languages.Thai;
         public Languages NativeLanguage { get; set; } = Languages.English;
+
+        [JsonProperty]
+        public Dictionary<string, GameSaveSlot> Games { get; set; } = new();
+
+        [JsonProperty]
+        public List<EntitlementRecord> Entitlements { get; set; } = new();
         
         [JsonConstructor]
         public ProfileData(bool isInitialized, DateTime utcTime, string unityCloudSavePlayerId)

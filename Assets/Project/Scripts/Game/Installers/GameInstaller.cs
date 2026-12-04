@@ -1,4 +1,5 @@
 using Chang.FSM;
+using Chang.Games;
 using UnityEngine;
 using Zenject;
 using Chang.UI;
@@ -38,6 +39,14 @@ namespace Chang
             Container.BindInterfacesAndSelfTo<GameFSM>().AsSingle();
             Container.BindInterfacesAndSelfTo<GameBus>().AsSingle();
             Container.Bind<RepetitionConfig>().FromScriptableObjectResource(RepetitionConfig.ResourcePath).AsSingle();
+            Container.Bind<GamesHostConfig>().FromScriptableObjectResource(GamesHostConfig.ResourcePath).AsSingle();
+            Container.Bind<GamesCatalog>().FromScriptableObjectResource(GamesCatalog.ResourcePath).AsSingle();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Container.Bind<IPurchaseProvider>().To<DevPurchaseProvider>().AsSingle();
+#else
+            Container.Bind<IPurchaseProvider>().To<UnavailablePurchaseProvider>().AsSingle();
+#endif
+            Container.BindInterfacesAndSelfTo<EntitlementService>().AsSingle();
             Container.BindInterfacesAndSelfTo<RepetitionService>().AsSingle();
             Container.BindInterfacesAndSelfTo<RepetitionLessonBuilder>().AsSingle();
             Container.BindInterfacesAndSelfTo<SentenceQuestionPreparer>().AsSingle();
