@@ -83,7 +83,7 @@ namespace Chang
             _profileController.Init();
         }
 
-        public void ReturnToTab(MainTabType tabType, bool openGuestSignIn = false)
+        public void ReturnToTab(MainTabType tabType, bool openGuestSignIn)
         {
             _currentTabType = tabType;
             _openGuestSignIn = openGuestSignIn;
