@@ -14,13 +14,15 @@ namespace Chang.Games
 
         private readonly ProfileService _profileService;
         private readonly IPurchaseProvider _provider;
+        private readonly IPlayerContext _player;
 
         public event Action<string> Changed;
 
-        public EntitlementService(ProfileService profileService, IPurchaseProvider provider)
+        public EntitlementService(ProfileService profileService, IPurchaseProvider provider, IPlayerContext player)
         {
             _profileService = profileService;
             _provider = provider;
+            _player = player;
         }
 
         public bool Has(string productId)
@@ -34,14 +36,14 @@ namespace Chang.Games
             {
                 Id = productId,
                 CanPurchase = _provider.IsAvailable,
-                NeedsSignIn = PlayerAccountState.IsGuest,
+                NeedsSignIn = _player.IsGuest,
                 PriceText = _provider.GetPriceText(productId)
             };
         }
 
         public void Purchase(string productId, Action<PurchaseResult> onDone)
         {
-            if (PlayerAccountState.IsGuest)
+            if (_player.IsGuest)
             {
                 onDone?.Invoke(PurchaseResult.NeedsSignIn);
                 return;

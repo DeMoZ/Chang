@@ -15,6 +15,7 @@ namespace Chang
 
         public Lesson Lesson { get; private set; }
         public GameType GameType { get; set; }
+        public string MinigameId { get; set; }
 
         public void SetVocabularyBook(VocabularyBook book)
         {

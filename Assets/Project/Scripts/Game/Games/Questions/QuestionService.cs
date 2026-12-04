@@ -61,6 +61,11 @@ namespace Chang.Games
                 : new QuestionAvailability(QuestionAvailabilityState.NeedsPlayedSentences, minSentenceWords);
         }
 
+        public void CloseSession()
+        {
+            _session?.Close();
+        }
+
         public IQuestionSession Open(QuestionPreset preset, RectTransform area)
         {
             if (!GetAvailability(preset).IsAvailable)

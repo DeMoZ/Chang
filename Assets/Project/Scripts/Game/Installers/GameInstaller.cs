@@ -46,6 +46,9 @@ namespace Chang
 #else
             Container.Bind<IPurchaseProvider>().To<UnavailablePurchaseProvider>().AsSingle();
 #endif
+            Container.BindInterfacesAndSelfTo<PlayerContext>().AsSingle();
+            Container.BindInterfacesAndSelfTo<GameAudio>().AsSingle();
+            Container.BindInterfacesAndSelfTo<GameTheme>().AsSingle();
             Container.BindInterfacesAndSelfTo<EntitlementService>().AsSingle();
             Container.BindInterfacesAndSelfTo<RepetitionService>().AsSingle();
             Container.BindInterfacesAndSelfTo<RepetitionLessonBuilder>().AsSingle();

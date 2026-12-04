@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 
 namespace Chang.Games
@@ -32,6 +33,15 @@ namespace Chang.Games
         {
             new GameProduct { Id = "mytharmy.full", Type = ProductType.NonConsumable, DevPriceText = "175 THB" }
         };
+
+        [Header("Theme (design-system tokens: Prompt/Regular, Prompt/Bold, Lotus, Rice paper, Ink, Jade, Coral)")]
+        public TMP_FontAsset Font;
+        public TMP_FontAsset BoldFont;
+        public Color Accent = Color.white;
+        public Color Surface = Color.white;
+        public Color Text = Color.black;
+        public Color Positive = Color.green;
+        public Color Negative = Color.red;
 
         public GameProduct GetProduct(string productId) => Products.Find(product => product.Id == productId);
     }
