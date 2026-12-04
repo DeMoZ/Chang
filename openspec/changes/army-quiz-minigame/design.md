@@ -103,17 +103,17 @@ stateDiagram-v2
 ```
 
 - `MainTabType.Games` appended; tab order on screen: Words, Sentences, Repeat, Games, Profile. `MainUiView` gets `gamesToggle` and the `"Games"` cases; `LobbyController.Init(onExitState, onMinigame)` adds `GamesController` to `OnToggleSelectedAsync`; `LobbyState` returns `StateType.Minigame` with the chosen game id.
-- `GamesController` fills a `ScrollRect` with one `GameCardItem` per catalog entry: icon, title, description (from the definition's localization table, A7, with the definition's fallback texts). States: Available; Locked with a reason — `Games.Card.NeedsLesson` when `RequiresPlayedWords` and `RepetitionService.HasPlayedWords()` is false, `Games.Card.UpdateApp` when the definition's `SdkMajor` differs from `SdkInfo.Major`.
+- `GamesController` fills a `ScrollRect` with one `GameCardItem` per catalog entry: icon, title, description (from the definition's localization table, A7, with the definition's fallback texts). States: Available; Locked with a reason — `Games.Card.NeedsLesson` when `RequiresPlayedWords` and `RepetitionService.HasPlayedWords()` is false. There is no SDK version check at runtime: Chang compiles exactly one SDK version, and a game package that needs another one does not resolve or compile (Part B, Versioning).
 - `MinigameHostController.Enter(gameId)`: shows the loading popup with progress, `Addressables.DownloadDependenciesAsync(entryAddress)` then `InstantiateAsync` under `MinigameRoot` (a full-screen `RectTransform` on its own canvas in `Game.unity`, above the lobby, below popups), gets the `IMinigame` component, calls `Launch(host, root)`. A failed download shows `Games.LoadFailed` and returns to the Games tab.
 - `ChangGameHost.RequestExit()` → `IMinigame.End()`, `IGameSave.Flush()`, release the instance and handle, any open question session closed → `StateType.Lobby` on the Games tab.
-- `ChangGameHost.RequestSignIn()` (only for a guest; ignored for a signed-in player) → the same exit steps, then `StateType.Lobby` on the **Profile** tab with the guest upgrade card open (**Continue with Google** / **Save my progress**, `Docs/save-and-auth.md`). Linking keeps the player id; switching to an existing account reboots and merges the guest data (the game slot by `MergeRank`, entitlements as a union, A4/A6). The game is not relaunched by the host: the player opens it again from the Games tab.
+- `ChangGameHost.RequestSignIn()` (only for a guest; does nothing for a signed-in player) → the same exit steps, then `StateType.Lobby` on the **Profile** tab with the guest upgrade card open (**Continue with Google** / **Save my progress**, `Docs/save-and-auth.md`). Linking keeps the player id; switching to an existing account reboots and merges the guest data (the game slot by `MergeRank`, entitlements as a union, A4/A6). The game is not relaunched by the host: the player opens it again from the Games tab.
 - `MinigameState` forwards `OnApplicationPause` / `OnApplicationFocus` to `IMinigame.SetPaused` and flushes the save on pause.
 - Penpot: `TabBar` gets a fifth tab `Tab / Games` (`icon / games`) and variant `TabBar/Games`; the builder adds `Tab("Games", "Lobby.Tab.Games")` and divides the label width by 5. Screen `Games · List` and component `GameCard` (Available, Locked).
 
 ### A4. Save slot per game
 
 - `ProfileData` gets `[JsonProperty] public Dictionary<string, GameSaveSlot> Games { get; set; } = new();` — one slot per game id, per player, shared by all learn languages, saved locally and to Cloud Save with the profile. `GameSaveSlot` (SDK type) = `int Version`, `long MergeRank`, `string Json`.
-- `GameSaveService` (`IGameSave` for the running game): `Load()` returns the slot or an empty one; `Store(slot)` keeps it in memory and marks it dirty; the host saves the profile at most once per `SaveIntervalSeconds` while dirty, and always on `Flush()`, on exit and on app pause. The game decides when a change matters (it calls `Store` after every answer and `Flush` after a restart or purchase).
+- `GameSaveService` (`IGameSave` for the running game): `Load()` returns the slot or an empty one, never null; `Store(slot)` keeps it in memory and marks it dirty; the host saves the profile at most once per `SaveIntervalSeconds` while dirty, and always on `Flush()`, on exit and on app pause. The game decides when a change matters (it calls `Store` after every answer and `Flush` after a restart or purchase).
 - Merge (`GameSlotMerge.Pick(account, guest)` in `PlayerDataMerge.MergeProfile`): per game id, the slot with the higher `MergeRank` wins; account on a tie or when the guest has none. The host never parses `Json`.
 - No migration (no production users); a profile without `Games` gets an empty dictionary.
 
@@ -121,7 +121,7 @@ stateDiagram-v2
 
 **Why the panel lives in the host.** It needs Chang's content (words, sentences, sounds through Addressables), the learning rules (repetition picking, logs, marks, sentence preparation and check) and Chang's design-system items (`Items/OptionToggle`, `ChipToggle`, `PlayStopButton`). The game only says *what kind* of question it wants (a `QuestionPreset`) and *where* (a `RectTransform`), and listens to answers. This keeps all learning code in Chang and lets a second game reuse it.
 
-**API** (SDK, Part B): `IQuestionService.GetAvailability(preset)` and `IQuestionService.Open(preset, area) → IQuestionSession` (`Answered(AnswerResult)`, `Closed`, `IsOpen`, `Close()`).
+**API** (SDK, Part B): `IQuestionService.GetAvailability(preset)` and `IQuestionService.Open(preset, area) → IQuestionSession` (`Answered(AnswerResult)`, `Closed`, `IsOpen`, `Close()`). `Open` returns null and shows no panel when `GetAvailability(preset)` is not `Available`; the game checks availability first and treats null as "nothing opened".
 
 **Supported presets** (`PresetRules.Validate`): `Kind` SelectWord with `Prompt` LearnWord / Translation / SoundOnly and `Options` 2–6; BuildSentence with `WordsToPlace` 1–4, `ExtraWords` 0–6, `ShowTransliteration`, `ShowTranslation`. Anything else → `Unsupported`. Availability: SelectWord needs a played word (`NeedsPlayedWords`); BuildSentence needs a played sentence with at least `WordsToPlace` words (`NeedsPlayedSentences`, `MinWords`).
 
@@ -207,13 +207,13 @@ Contract (`KruChaang.Games`):
 | Type | Members |
 |---|---|
 | `SdkInfo` | `const int Major = 0`, `const int Minor = 1` |
-| `MinigameDefinition : ScriptableObject` | `Id`, `TitleKey`, `TitleFallback`, `DescriptionKey`, `DescriptionFallback`, `Sprite Icon`, `TextAsset Localization`, `EntryAddress`, `SdkMajor`, `RequiresPlayedWords` |
+| `MinigameDefinition : ScriptableObject` | `Id`, `TitleKey`, `TitleFallback`, `DescriptionKey`, `DescriptionFallback`, `Sprite Icon`, `TextAsset Localization`, `EntryAddress`, `RequiresPlayedWords` |
 | `IMinigame` (on the entry prefab) | `Launch(IGameHost host, RectTransform root)`, `SetPaused(bool)`, `End()` |
-| `IGameHost` | `Player`, `Save`, `Questions`, `Entitlements`, `Localization`, `Audio`, `Theme`, `RequestExit()`, `RequestSignIn()` |
+| `IGameHost` | `Player`, `Save`, `Questions`, `Entitlements`, `Localization`, `Audio`, `Theme`, `RequestExit()`, `RequestSignIn()` (for a guest the host ends the game and does not relaunch it; for a signed-in player it does nothing) |
 | `IPlayerContext` | `IsGuest`, `NativeLanguage`, `LearnLanguage` |
-| `IGameSave` | `GameSaveSlot Load()`, `Store(GameSaveSlot)`, `Flush()` |
-| `GameSaveSlot` | `Version`, `MergeRank`, `Json` |
-| `IQuestionService` | `QuestionAvailability GetAvailability(QuestionPreset)`, `IQuestionSession Open(QuestionPreset, RectTransform area)` |
+| `IGameSave` | `GameSaveSlot Load()` (never null; an empty slot when nothing is stored), `Store(GameSaveSlot)`, `Flush()` |
+| `GameSaveSlot` | `int Version`, `long MergeRank`, `string Json` |
+| `IQuestionService` | `QuestionAvailability GetAvailability(QuestionPreset)`, `IQuestionSession Open(QuestionPreset, RectTransform area)` (null for a preset that is not available) |
 | `IQuestionSession` | `event Action<AnswerResult> Answered`, `event Action Closed`, `IsOpen`, `Close()` |
 | `QuestionPreset` | `Kind` (`SelectWord`, `BuildSentence`), `Prompt` (`LearnWord`, `Translation`, `SoundOnly`), `Options`, `WordsToPlace`, `ExtraWords`, `ShowTransliteration`, `ShowTranslation` |
 | `QuestionAvailability` | `State` (`Available`, `NeedsPlayedWords`, `NeedsPlayedSentences`, `Unsupported`), `MinWords` |
@@ -225,7 +225,7 @@ Contract (`KruChaang.Games`):
 | `IGameAudio` | `Muted`, `PlayOneShot(AudioClip, float)` |
 | `IGameTheme` | `Font`, `BoldFont`, `Accent`, `Surface`, `Text`, `Positive`, `Negative` |
 
-Testing assembly: `FakeGameHost` (all services in memory; `SignInRequested` event, `RequestSignIn()` turns a guest into a signed-in player), `FakePlayerContext` (settable `IsGuest`), `MemoryGameSave`, `FakeQuestionService` (a runtime-built uGUI panel in the given area with "Right" / "Wrong" buttons and the preset described in text; also scriptable from tests: `AnswerNext(bool)`), `FakeEntitlements` (`Grant`, `Revoke`, configurable `CanPurchase` and price, `NeedsSignIn` / `PurchaseResult.NeedsSignIn` while the player context is a guest), `FakeLocalization` (an optional `LocalizationTable` and language; returns the table text, else the fallback), `FakeAudio`, `FakeTheme` (TMP default font). Versioning: semver tags `vX.Y.Z`; a breaking change raises `Major`, and Chang disables cards whose `SdkMajor` differs.
+Testing assembly (`defineConstraints` `UNITY_EDITOR || KRUCHAANG_GAMES_FAKE_HOST`: it compiles in the Editor, and in a standalone player build only when that scripting define is set, e.g. MythArmy's dev and stress builds): `FakeGameHost` (all services in memory; `SignInRequested` event, `RequestSignIn()` turns a guest into a signed-in player and ends the game, nothing for a signed-in player), `FakePlayerContext` (settable `IsGuest`), `MemoryGameSave`, `FakeQuestionService` (a runtime-built uGUI panel in the given area with "Right" / "Wrong" buttons and the preset described in text; also scriptable from tests: `AnswerNext(bool)`), `FakeEntitlements` (`Grant`, `Revoke`, configurable `CanPurchase` and price, `NeedsSignIn` / `PurchaseResult.NeedsSignIn` while the player context is a guest), `FakeLocalization` (an optional `LocalizationTable` and language; returns the table text, else the fallback), `FakeAudio`, `FakeTheme` (TMP default font). Versioning: semver tags `vX.Y.Z`; a breaking change raises `Major` (`SdkInfo` exposes it for logs and docs). Compatibility is enforced at compile time, not at runtime: a project compiles exactly one SDK version, and each game package declares the SDK version it needs in its `package.json` dependency, so a mismatch fails package resolution or compilation in Chang instead of shipping a stale serialized version number.
 
 ---
 
@@ -255,7 +255,7 @@ MythArmy/                         Unity 6000.3.12f1, Built-in RP, portrait 1080�
   openspec/                       first change myth-army-mvp seeded from specs/myth-army + this Part C + tasks §10–§18, 20.2
 ```
 
-Standalone: `DevScene` creates a `FakeGameHost` (with `FakeLocalization` over `MythArmy.csv` and a language picker), instantiates `MythArmyEntry` and calls `Launch`, so the whole game is playable and testable without Chang.
+Standalone: a standalone (non-Editor) player build of `DevScene` or `StressScene` sets the scripting define `KRUCHAANG_GAMES_FAKE_HOST` in Player Settings, so the SDK Testing assembly (the fake host) compiles into it. `DevScene` creates a `FakeGameHost` (with `FakeLocalization` over `MythArmy.csv` and a language picker), instantiates `MythArmyEntry` and calls `Launch`, so the whole game is playable and testable without Chang.
 
 ### C2. ECS: options and choice
 
@@ -431,7 +431,7 @@ The Thai subtitles need a native speaker's check before release.
 ## Risks / Trade-offs
 
 - [The game's code ships inside Chang's build; a fix needs an app release] → acceptable: Chang releases often on the web; the alternative (runtime code) is far riskier (A1).
-- [Version skew: Chang's Addressables bundles built against another game version] → bump the tag, rebuild content and app in the same release; `SdkMajor` check disables incompatible games.
+- [Version skew: Chang's Addressables bundles built against another game version] → bump the tag, rebuild content and app in the same release; SDK compatibility is checked at compile time (the game package's SDK dependency version must match the one SDK version Chang compiles), so no runtime version field can go stale.
 - [Git URL packages must resolve on every build machine] → both repos are public and consumed by HTTPS URLs, so no keys are needed.
 - [Store rules on unlocks bought on another platform (iOS above all)] → the unlock is on the account and counts everywhere; each purchase follow-up re-checks the store rules and keeps an in-app product on iOS (A6).
 - [A guest who signs in to an existing account from the paywall reboots the app] → the game flushes first and the merge keeps the better slot; the player reopens the game from the Games tab.

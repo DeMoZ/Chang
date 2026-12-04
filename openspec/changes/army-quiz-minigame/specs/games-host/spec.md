@@ -7,7 +7,7 @@ Defines how Chang hosts minigames: the Games tab, loading and leaving a game, an
 ## ADDED Requirements
 
 ### Requirement: Games tab
-The lobby SHALL have a Games tab in the tab bar, between Repeat and Profile. The tab SHALL show a scrollable list of game cards, one per game in the games catalog, Myth Army first. A card SHALL show the game's icon, title and short description. A card SHALL be locked with a short reason while the game needs played words and the player has none, or while the game was built for another major SDK version.
+The lobby SHALL have a Games tab in the tab bar, between Repeat and Profile. The tab SHALL show a scrollable list of game cards, one per game in the games catalog, Myth Army first. A card SHALL show the game's icon, title and short description. A card SHALL be locked with a short reason while the game needs played words and the player has none. The host SHALL NOT check an SDK version at runtime: every game in the catalog is compiled against the host's one SDK version.
 
 #### Scenario: Tab bar
 - **WHEN** the lobby is shown
@@ -16,10 +16,6 @@ The lobby SHALL have a Games tab in the tab bar, between Repeat and Profile. The
 #### Scenario: Nothing learned yet
 - **WHEN** a player with no played words opens the Games tab
 - **THEN** the Myth Army card is locked and says that a lesson has to be played first
-
-#### Scenario: Incompatible game
-- **WHEN** a game in the catalog declares an SDK major version different from the host's
-- **THEN** its card is locked and says that the app has to be updated
 
 ### Requirement: Opening a game
 Tapping an available card SHALL show a loading state with progress, download the game's content if it is not cached, and then show the game full screen. If the content cannot be loaded, an error message SHALL be shown and the player SHALL stay on the Games tab.
@@ -68,6 +64,13 @@ The question service SHALL accept a question preset: Select Word with a prompt (
 #### Scenario: Not enough long sentences
 - **WHEN** a game asks for a preset with 4 words to place and the player has no played sentence of 4 or more words
 - **THEN** the service reports that played sentences of at least 4 words are needed
+
+### Requirement: Unavailable preset opens nothing
+Opening a preset that the question service reports as not available SHALL return no session (null) and SHALL show no panel.
+
+#### Scenario: Opening an unavailable preset
+- **WHEN** a game opens a preset that the service reports as not available
+- **THEN** no session is returned and no panel is shown
 
 ### Requirement: Questions from played content
 A question SHALL use only words (Select Word) or sentences (Build Sentence) the player has already played, with the same priority as repetition: due keys first, weighted by how overdue they are. The preset SHALL decide the direction and the transliteration, not the word's mark. No demonstration page SHALL be shown.
@@ -165,7 +168,7 @@ An unlock SHALL be kept on every device of the account and SHALL count on every 
 - **THEN** Myth Army reports the full version as unlocked there
 
 ### Requirement: Sign-in before buying
-Only a signed-in player (not a guest) SHALL be able to buy a product. For a guest, a product SHALL report that sign-in is needed, and a purchase attempt SHALL report that sign-in is needed without unlocking anything or taking a payment. A game SHALL be able to ask the host for sign-in: the host SHALL save the game's pending data, leave the game and open the guest sign-in (the guest upgrade card of the Profile tab), so the guest's progress is kept or merged into the account by the usual rules.
+Only a signed-in player (not a guest) SHALL be able to buy a product. For a guest, a product SHALL report that sign-in is needed, and a purchase attempt SHALL report that sign-in is needed without unlocking anything or taking a payment. A game SHALL be able to ask the host for sign-in: the host SHALL save the game's pending data, end the game and open the guest sign-in (the guest upgrade card of the Profile tab), so the guest's progress is kept or merged into the account by the usual rules.
 
 #### Scenario: Guest purchase attempt
 - **WHEN** a game starts a purchase while the player is a guest
