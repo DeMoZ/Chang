@@ -35,9 +35,9 @@ The work runs in three repos. Every section says its repo. **Order:** §0 (boots
 
 ## 3. Chang — host rules (plain C#, tested)
 
-- [ ] 3.1 Add `Game/Games/Core/PresetRules.cs`: `Validate(QuestionPreset) → bool` (design A5 ranges), `RequiredContent(QuestionPreset) → (needsWords, minSentenceWords)`, `SelectHiddenIndices(IReadOnlyList<int> displayIndices, int count)`; write `PresetRulesTests`: SelectWord with 2, 4, 6 options valid and 1 or 7 invalid; BuildSentence with 0 or 5 places invalid, 1–4 valid, extra 0–6 valid and 7 invalid; required content for both kinds; hidden indices for `[7,5,0,4]` count 2 → `{2,3}`, ties keep the earlier position, count ≥ length → all; verify all pass
-- [ ] 3.2 Add `Game/Games/Core/GameSlotMerge.cs` (`Pick(GameSaveSlot account, GameSaveSlot guest)`, `MergeAll(IDictionary account, IDictionary guest)` per game id); write `GameSlotMergeTests`: higher merge rank wins, tie → account, null guest → account, null account → guest, a game only in the guest is added, a game only in the account stays; verify all pass
-- [ ] 3.3 Add `Game/Games/Core/EntitlementRecord.cs` and `EntitlementMerge.cs` (`Union(account, guest)` by product id, the earlier `GrantedAtUtc` kept); write `EntitlementMergeTests`: union of disjoint lists, duplicates collapse to one, null lists; verify all pass
+- [x] 3.1 Add `Game/Games/Core/PresetRules.cs`: `Validate(QuestionPreset) → bool` (design A5 ranges), `RequiredContent(QuestionPreset) → (needsWords, minSentenceWords)`, `SelectHiddenIndices(IReadOnlyList<int> displayIndices, int count)`; write `PresetRulesTests`: SelectWord with 2, 4, 6 options valid and 1 or 7 invalid; BuildSentence with 0 or 5 places invalid, 1–4 valid, extra 0–6 valid and 7 invalid; required content for both kinds; hidden indices for `[7,5,0,4]` count 2 → `{2,3}`, ties keep the earlier position, count ≥ length → all; verify all pass
+- [x] 3.2 Add `Game/Games/Core/GameSlotMerge.cs` (`Pick(GameSaveSlot account, GameSaveSlot guest)`, `MergeAll(IDictionary account, IDictionary guest)` per game id); write `GameSlotMergeTests`: higher merge rank wins, tie → account, null guest → account, null account → guest, a game only in the guest is added, a game only in the account stays; verify all pass
+- [x] 3.3 Add `Game/Games/Core/EntitlementRecord.cs` and `EntitlementMerge.cs` (`Union(account, guest)` by product id, the earlier `GrantedAtUtc` kept); write `EntitlementMergeTests`: union of disjoint lists, duplicates collapse to one, null lists; verify all pass
 
 ## 4. Chang — shared lesson code
 
