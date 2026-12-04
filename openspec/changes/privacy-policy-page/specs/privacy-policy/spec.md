@@ -37,11 +37,11 @@ The production policy page SHALL be reachable without signing in and SHALL NOT t
 - **THEN** it gets the policy page with no `noindex` robots meta tag or header
 
 ### Requirement: Self-contained page
-The page SHALL load nothing from other hosts (no scripts, fonts, styles, images or trackers from third parties) and SHALL work with JavaScript turned off.
+The page's own markup SHALL load nothing from other hosts (no scripts, fonts, styles, images or trackers from third parties) and SHALL work with JavaScript turned off. The only exception is the Cloudflare Web Analytics beacon that Cloudflare injects where Web Analytics is enabled, which the policy names.
 
 #### Scenario: Network log of the policy page
 - **WHEN** the policy page is opened with the browser's network log on
-- **THEN** every request goes to the same host, and the text is readable with JavaScript disabled
+- **THEN** every request goes to the same host, except the Cloudflare Web Analytics beacon injected by Cloudflare, and the text is readable with JavaScript disabled
 
 ### Requirement: Readable on phone and desktop
 The page SHALL be readable without horizontal scrolling or zooming at a 375 px wide viewport, and SHALL keep a comfortable line length on a wide desktop window. Links SHALL be easy to tap on a touch screen.
