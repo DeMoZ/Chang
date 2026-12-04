@@ -40,6 +40,7 @@ namespace Chang
             Container.Bind<RepetitionConfig>().FromScriptableObjectResource(RepetitionConfig.ResourcePath).AsSingle();
             Container.BindInterfacesAndSelfTo<RepetitionService>().AsSingle();
             Container.BindInterfacesAndSelfTo<RepetitionLessonBuilder>().AsSingle();
+            Container.BindInterfacesAndSelfTo<SentenceQuestionPreparer>().AsSingle();
             Container.BindInterfacesAndSelfTo<SectionSortService>().AsSingle();
             Container.BindInterfacesAndSelfTo<WordPathHelper>().AsSingle();
             Container.BindInterfacesAndSelfTo<ScreenManager>().AsSingle();

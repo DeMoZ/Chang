@@ -111,10 +111,21 @@ namespace Chang.Services
             return Pick(GetVocabularyCandidates(section), _config.LessonAmount);
         }
 
-        /// <param name="section">null for all sentences</param>
-        public List<RepetitionCandidate> GetSentencesRepetition(SentencesSection section = null)
+        public bool HasPlayedWords()
         {
-            return Pick(GetSentencesCandidates(section), _config.LessonAmount);
+            return GetVocabularyCandidates(null).Count > 0;
+        }
+
+        public bool HasPlayedSentences(int minWords)
+        {
+            return GetSentencesCandidates(null, minWords).Count > 0;
+        }
+
+        /// <param name="section">null for all sentences</param>
+        /// <param name="minWords">0 for any sentence, otherwise only sentences with at least that many words</param>
+        public List<RepetitionCandidate> GetSentencesRepetition(SentencesSection section = null, int minWords = 0)
+        {
+            return Pick(GetSentencesCandidates(section, minWords), _config.LessonAmount);
         }
 
         /// <summary>
@@ -194,12 +205,17 @@ namespace Chang.Services
         }
 
         /// <inheritdoc cref="GetVocabularyCandidates"/>
-        private List<RepetitionCandidate> GetSentencesCandidates(SentencesSection section)
+        private List<RepetitionCandidate> GetSentencesCandidates(SentencesSection section, int minWords = 0)
         {
             Dictionary<string, SentenceQuestLog> log = _profileService.SentencesProgress.Log;
             IEnumerable<string> keys = section == null
                 ? log.Keys.Where(_gameBus.Sentences.ContainsKey)
                 : section.SectionLessons.SelectMany(lesson => lesson.Keys).Distinct().Where(log.ContainsKey);
+
+            if (minWords > 0)
+            {
+                keys = keys.Where(key => _gameBus.Sentences.TryGetValue(key, out Sentence sentence) && sentence.SentenceWords.Count >= minWords);
+            }
 
             DateTime now = DateTime.UtcNow;
             return keys
