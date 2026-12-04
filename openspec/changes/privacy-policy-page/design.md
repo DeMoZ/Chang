@@ -127,8 +127,8 @@ What the game and the site collect, as found in the code on branch `DeMoZ/privac
 
 ### Hosting (Cloudflare)
 
-- Cloudflare Pages serves the site and keeps request logs (IP, user agent, URL, time) under Cloudflare's policy. The template has no Cloudflare Web Analytics beacon or any other analytics script; whether Web Analytics is turned on in the Cloudflare dashboard for the Pages project is checked in task 1.2.
-- Checked 2026-12-04 (task 1.2): `curl -s https://kruchaang.win/ | grep -c cloudflareinsights` prints `0`; no Web Analytics beacon is injected.
+- Cloudflare Pages serves the site and keeps request logs (IP, user agent, URL, time) under Cloudflare's policy. The template has no analytics script of its own; Cloudflare injects its Web Analytics beacon (`static.cloudflareinsights.com`) into the dev site, and Roman decided to keep it and name it in the policy (aggregate, cookie-free statistics; no tracking of individual players).
+- Checked 2026-12-04 (task 1.2): `curl -s https://kruchaang.win/ | grep -c cloudflareinsights` prints `0` on prod; the beacon is injected on the dev site. Decision 2026-12-05: keep Web Analytics and say so in the policy.
 - `dev.`/`staging.` only: Cloudflare Access asks testers for an email and a one-time code.
 
 ### Not present
@@ -150,7 +150,7 @@ What the game and the site collect, as found in the code on branch `DeMoZ/privac
 Headings and content of `privacy/index.html`. Plain English, short paragraphs and lists. Owner facts as in Decision 5; no placeholders.
 
 1. **Privacy Policy** (h1) — "KruChaang (the web game at kruchaang.win and the Android app)". Effective date: the implementation date (Decision 5). Link "Back to KruChaang" → `/`.
-2. **Summary** — we collect only what the game needs to keep your account and learning progress; no ads, no advertising or analytics trackers, we do not sell or share your data for marketing.
+2. **Summary** — we collect only what the game needs to keep your account and learning progress; no ads, no advertising trackers, we do not sell or share your data for marketing.
 3. **Who we are** — KruChaang is made and run by Roman Kolychev, a private individual in Thailand, who is responsible for your data. Privacy questions and requests: `demozbox@gmail.com`.
 4. **What we collect**
    - *Account*: a player id created by Unity when you first open the game (guest account); if you choose, a username and password (the password goes to Unity's sign-in service, we never see or store it); if you choose **Continue with Google**, Google sends us a sign-in token with your Google account id, email address, name and profile picture (scopes `openid`, `email`, `profile`), which we pass to Unity to sign you in — the game does not show or keep your email or name.
@@ -191,4 +191,4 @@ Headings and content of `privacy/index.html`. Plain English, short paragraphs an
 
 ## Open Questions
 
-- Whether Cloudflare Web Analytics is on for the Pages project: unknown; task 1.2 checks it with curl and the policy's Cloudflare and Summary text follows the result (if a beacon is found, Roman decides: turn it off, or name it in the policy and drop "no analytics").
+- Whether Cloudflare Web Analytics is on for the Pages project: on (the beacon is injected on dev); Roman decided to keep it and name it in the policy ("Website statistics" item under What we collect); the Summary no longer says "no analytics".
