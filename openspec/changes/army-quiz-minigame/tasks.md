@@ -30,8 +30,8 @@ The work runs in three repos. Every section says its repo. **Order:** §0 (boots
 
 ## 2. Chang — SDK dependency and test assemblies
 
-- [ ] 2.1 Add `"com.kruchaang.games.sdk": "https://github.com/DeMoZ/ChangGamesSdk.git#v0.1.0"` to `Packages/manifest.json`; verify Unity resolves it, compiles, and the game still enters Play mode
-- [ ] 2.2 Create `Game/Games/Core/Chang.Games.Core.asmdef` (name `Chang.Games.Core`, rootNamespace `Chang.Games`, references `KruChaang.Games.Sdk`, autoReferenced true) and `Assets/Project/Tests/EditMode/Chang.Games.Tests.asmdef` (includePlatforms `Editor`, defineConstraints `UNITY_INCLUDE_TESTS`, references `Chang.Games.Core`, `KruChaang.Games.Sdk`, `UnityEngine.TestRunner`, `UnityEditor.TestRunner`, overrideReferences true, precompiledReferences `nunit.framework.dll`, autoReferenced false) with one trivial passing test; verify the Test Runner lists and passes it; delete the trivial test when 3.1 lands
+- [x] 2.1 Add `"com.kruchaang.games.sdk": "https://github.com/DeMoZ/ChangGamesSdk.git#v0.1.0"` to `Packages/manifest.json`; verify Unity resolves it, compiles, and the game still enters Play mode
+- [x] 2.2 Create `Game/Games/Core/Chang.Games.Core.asmdef` (name `Chang.Games.Core`, rootNamespace `Chang.Games`, references `KruChaang.Games.Sdk`, autoReferenced true) and `Assets/Project/Tests/EditMode/Chang.Games.Tests.asmdef` (includePlatforms `Editor`, defineConstraints `UNITY_INCLUDE_TESTS`, references `Chang.Games.Core`, `KruChaang.Games.Sdk`, `UnityEngine.TestRunner`, `UnityEditor.TestRunner`, overrideReferences true, precompiledReferences `nunit.framework.dll`, autoReferenced false) with one trivial passing test; verify the Test Runner lists and passes it; delete the trivial test when 3.1 lands
 
 ## 3. Chang — host rules (plain C#, tested)
 
