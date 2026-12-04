@@ -50,12 +50,16 @@ Profile → Log out → **Delete account** → confirm. Unity's `DeleteAccountAs
 Cloud Save data ([Unity docs: Delete accounts](https://docs.unity.com/en-us/authentication/delete-accounts), [Privacy and consent](https://docs.unity.com/en-us/authentication/privacy-and-consent/overview)),
 so the game removes the data itself, in this order:
 
-1. cloud: `LogInController.BeforeAccountDelete` → `ProfileService` → `UnityCloudDataProvider.DeleteAllAsync` (all keys of the player);
+1. cloud: `LogInController.BeforeAccountDelete` → `ProfileService` → `UnityCloudDataProvider.EraseAllAsync`:
+   1. list every key of the player (`ListAllKeysAsync`);
+   2. overwrite each key with empty data, so that no content survives a failed delete: a fresh `ProfileData` for `ProfileData`, an empty
+      `ProgressData` for `{Language}_VocabularyProgressData` / `{Language}_SentencesProgressData`, an empty object for any other key;
+   3. try to delete the keys (`Player.DeleteAllAsync()`); a failure is only logged as a warning and the account is still deleted;
 2. the account: `AuthenticationService.Instance.DeleteAccountAsync()`;
 3. the local copy: `LogInController.AccountDeleted` → `PrefsDataProvider.Clear()` and `DeletePendingGuestData()`.
 
-If the cloud step fails (offline, service error), the error is shown and nothing is deleted. Only the current environment's
-Cloud Save data is deleted. A guest's leftover anonymous account (after it switched to another account) can't be reached from the game;
+If listing or overwriting fails (offline, service error), the error is shown and nothing is deleted. A player without keys skips the cloud step.
+Only the current environment's Cloud Save data is erased. A guest's leftover anonymous account (after it switched to another account) can't be reached from the game;
 it is deleted on request in the Unity Dashboard (Player Management). The privacy policy's `#delete` section promises this behaviour.
 
 ## Guest upgrade (keep the guest progress)

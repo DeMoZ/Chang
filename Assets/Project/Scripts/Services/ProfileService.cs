@@ -39,7 +39,7 @@ namespace Chang.Services
             _unityCloudDataProvider = new UnityCloudDataProvider(errorHandler, authorizationService.RequestAuthentication);
             authorizationService.SetGuestUpgradeHandlers(KeepGuestDataForMergeAsync, DropPendingGuestData);
             authorizationService.SetAccountDeleteHandlers(
-                () => _unityCloudDataProvider.DeleteAllAsync(_cts.Token).AsTask(),
+                () => _unityCloudDataProvider.EraseAllAsync(_cts.Token).AsTask(),
                 () =>
                 {
                     _prefsDataProvider.Clear();

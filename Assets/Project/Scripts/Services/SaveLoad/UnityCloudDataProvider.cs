@@ -172,29 +172,77 @@ namespace Chang.Services.DataProvider
                 dataDict[DataProviderConstants.SentencesProgressKey(language)] = sentences;
             }
 
-            // a save request takes a limited number of items
-            var pairs = dataDict.ToList();
-            for (int i = 0; i < pairs.Count; i += MaxItemsPerSave)
-            {
-                Dictionary<string, object> part = pairs.Skip(i).Take(MaxItemsPerSave).ToDictionary(pair => pair.Key, pair => pair.Value);
-                await RequestAsync(() => CloudSaveService.Instance.Data.Player.SaveAsync(part), ct);
-                Debug.Log($"SaveAllAsync: {string.Join(", ", part.Keys)} saved.");
-            }
+            await SaveInPartsAsync(dataDict, nameof(SaveAllAsync), ct);
         }
 
-        public async UniTask DeleteAllAsync(CancellationToken ct)
+        public async UniTask EraseAllAsync(CancellationToken ct)
         {
             if (!CheckSession())
             {
                 throw new InvalidOperationException("The player is not signed in.");
             }
 
-            await RequestAsync(async () =>
+            List<ItemKey> keys = await RequestAsync(() => CloudSaveService.Instance.Data.Player.ListAllKeysAsync(), ct);
+            if (keys.Count == 0)
             {
-                await CloudSaveService.Instance.Data.Player.DeleteAllAsync();
-                return true;
-            }, ct);
-            Debug.Log("DeleteAllAsync: all player keys deleted.");
+                Debug.Log("EraseAllAsync: no keys.");
+                return;
+            }
+
+            Dictionary<string, object> emptyData = new();
+            foreach (ItemKey itemKey in keys)
+            {
+                emptyData[itemKey.Key] = new Dictionary<string, object>();
+            }
+
+            if (emptyData.ContainsKey(DataProviderConstants.ProfileDataKey))
+            {
+                emptyData[DataProviderConstants.ProfileDataKey] = new ProfileData();
+            }
+
+            foreach (Languages language in Enum.GetValues(typeof(Languages)))
+            {
+                string vocabularyKey = DataProviderConstants.VocabularyProgressKey(language);
+                if (emptyData.ContainsKey(vocabularyKey))
+                {
+                    emptyData[vocabularyKey] = new ProgressData<VocabularyQuestLog>();
+                }
+
+                string sentencesKey = DataProviderConstants.SentencesProgressKey(language);
+                if (emptyData.ContainsKey(sentencesKey))
+                {
+                    emptyData[sentencesKey] = new ProgressData<SentenceQuestLog>();
+                }
+            }
+
+            await SaveInPartsAsync(emptyData, nameof(EraseAllAsync), ct);
+            Debug.Log($"EraseAllAsync: {emptyData.Count} keys overwritten with empty data: {string.Join(", ", emptyData.Keys)}");
+
+            try
+            {
+                await RequestAsync(async () =>
+                {
+                    await CloudSaveService.Instance.Data.Player.DeleteAllAsync();
+                    return true;
+                }, ct);
+                Debug.Log("EraseAllAsync: all player keys deleted.");
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                Debug.LogWarning($"EraseAllAsync: the keys are empty but were not deleted:\n{e}");
+            }
+        }
+
+        private async UniTask SaveInPartsAsync(Dictionary<string, object> dataDict, string source, CancellationToken ct)
+        {
+            // a save request takes a limited number of items
+            var pairs = dataDict.ToList();
+            for (int i = 0; i < pairs.Count; i += MaxItemsPerSave)
+            {
+                Dictionary<string, object> part = pairs.Skip(i).Take(MaxItemsPerSave).ToDictionary(pair => pair.Key, pair => pair.Value);
+                await RequestAsync(() => CloudSaveService.Instance.Data.Player.SaveAsync(part), ct);
+                Debug.Log($"{source}: {string.Join(", ", part.Keys)} saved.");
+            }
         }
 
         private T Extract<T>(Dictionary<string, Item> items, string key) where T : class
