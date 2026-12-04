@@ -49,5 +49,7 @@ If listing or overwriting the cloud data fails (no network, a service error), th
 
 #### Scenario: Account deletion fails after the cloud data is gone
 - **WHEN** the cloud data was overwritten with empty data, but deleting the account fails
-- **THEN** an error is shown and the player stays signed in to an account whose profile and progress are empty, also after a reload (the local copy does not come back)
+- **THEN** an error is shown and the player stays signed in
+- **AND** from then on the game holds only an empty profile and progress, in memory and in local storage, so nothing old is written back to Cloud Save by a later save
+- **AND** when the player closes the account view, the game reloads and every screen shows the empty profile and progress right away
 - **AND** confirming **Delete account** again deletes the account and its data
