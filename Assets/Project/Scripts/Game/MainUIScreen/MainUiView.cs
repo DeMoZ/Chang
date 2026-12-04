@@ -16,9 +16,10 @@ namespace Chang
         [SerializeField] private TabToggle vocabularyToggle;
         [SerializeField] private TabToggle sentencesToggle;
         [SerializeField] private TabToggle repetitionToggle;
+        [SerializeField] private TabToggle gamesToggle;
         [SerializeField] private TabToggle profileToggle;
 
-        [Tooltip("Tab bar look per tab (TabBar variants Words, Sentences, Repeat, Profile). Optional.")]
+        [Tooltip("Tab bar look per tab (TabBar variants Words, Sentences, Repeat, Games, Profile). Optional.")]
         [SerializeField] private DesignStates tabBarStates;
 
         // [SerializeField] private Button settingsButton;
@@ -41,6 +42,7 @@ namespace Chang
             vocabularyToggle.AddListener(isOn => OnTabChanged(isOn, MainTabType.Vocabulary));
             sentencesToggle.AddListener(isOn => OnTabChanged(isOn, MainTabType.Sentences));
             repetitionToggle.AddListener(isOn => OnTabChanged(isOn, MainTabType.Repetition));
+            gamesToggle.AddListener(isOn => OnTabChanged(isOn, MainTabType.Games));
             profileToggle.AddListener(isOn => OnTabChanged(isOn, MainTabType.Profile));
 
             // settingsButton.onClick.AddListener(OnSettingsButtonClicked);
@@ -53,6 +55,7 @@ namespace Chang
             vocabularyToggle.RemoveAllListeners();
             sentencesToggle.RemoveAllListeners();
             repetitionToggle.RemoveAllListeners();
+            gamesToggle.RemoveAllListeners();
             profileToggle.RemoveAllListeners();
 
             // settingsButton.onClick.RemoveListener(OnSettingsButtonClicked);
@@ -70,6 +73,9 @@ namespace Chang
             if (currentTabType == MainTabType.Repetition)
                 repetitionToggle.Activate();
             
+            if (currentTabType == MainTabType.Games)
+                gamesToggle.Activate();
+
             if (currentTabType == MainTabType.Profile)
                 profileToggle.Activate();
         }
@@ -81,6 +87,7 @@ namespace Chang
             {
                 MainTabType.Sentences => sentencesToggle,
                 MainTabType.Repetition => repetitionToggle,
+                MainTabType.Games => gamesToggle,
                 MainTabType.Profile => profileToggle,
                 _ => vocabularyToggle
             };
@@ -109,6 +116,7 @@ namespace Chang
             {
                 MainTabType.Sentences => "Sentences",
                 MainTabType.Repetition => "Repeat",
+                MainTabType.Games => "Games",
                 MainTabType.Profile => "Profile",
                 _ => "Words"
             });

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Zenject;
+using Chang.Games;
 using Chang.Services;
 using Chang.Vocabulary;
 using Chang.Sentences;
@@ -18,6 +19,7 @@ namespace Chang
         private readonly SentencesController _sentencesController;
         private readonly RepetitionController _repetitionController;
         private readonly ProfileController _profileController;
+        private readonly GamesController _gamesController;
         private readonly GameBus _gameBus;
         private readonly RepetitionService _repetitionService;
         private readonly RepetitionLessonBuilder _repetitionLessonBuilder;
@@ -40,6 +42,7 @@ namespace Chang
             RepetitionController repetitionController,
             SentencesController sentencesController,
             ProfileController profileController,
+            GamesController gamesController,
             GameBus gameBus,
             RepetitionService repetitionService,
             RepetitionLessonBuilder repetitionLessonBuilder)
@@ -50,6 +53,7 @@ namespace Chang
             _repetitionController = repetitionController;
             _sentencesController = sentencesController;
             _profileController = profileController;
+            _gamesController = gamesController;
             _gameBus = gameBus;
             _repetitionService = repetitionService;
             _repetitionLessonBuilder = repetitionLessonBuilder;
@@ -64,7 +68,7 @@ namespace Chang
             _cts.Dispose();
         }
 
-        public void Init(Action onExitState)
+        public void Init(Action onExitState, Action<string> onMinigame)
         {
             _onExitState = onExitState;
             _view.Init(OnToggleSelected);
@@ -74,6 +78,7 @@ namespace Chang
                 _vocabularyController.OnGeneralRepeatClicked,
                 _sentencesController.OnGeneralRepeatClicked,
                 OnMixedRepeatClicked);
+            _gamesController.Init(onMinigame);
             _profileController.Init();
         }
 
@@ -125,6 +130,7 @@ namespace Chang
             _vocabularyController.SetViewActive(tabType == MainTabType.Vocabulary);
             _sentencesController.SetViewActive(tabType == MainTabType.Sentences);
             _repetitionController.SetViewActive(tabType == MainTabType.Repetition);
+            _gamesController.SetViewActive(tabType == MainTabType.Games);
             _profileController.SetViewActive(tabType == MainTabType.Profile);
             _currentTabType = tabType;
 
@@ -140,6 +146,10 @@ namespace Chang
 
                 case MainTabType.Repetition:
                     await _repetitionController.SetAsync(ct);
+                    break;
+
+                case MainTabType.Games:
+                    await _gamesController.SetAsync(ct);
                     break;
 
                 case MainTabType.Profile:

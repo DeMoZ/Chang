@@ -50,6 +50,9 @@ namespace Chang
             Container.BindInterfacesAndSelfTo<GameAudio>().AsSingle();
             Container.BindInterfacesAndSelfTo<GameTheme>().AsSingle();
             Container.BindInterfacesAndSelfTo<EntitlementService>().AsSingle();
+            Container.BindInterfacesAndSelfTo<QuestionService>().AsSingle();
+            Container.BindInterfacesAndSelfTo<ChangGameHost>().AsSingle();
+            Container.BindInterfacesAndSelfTo<MinigameHostController>().AsSingle();
             Container.BindInterfacesAndSelfTo<RepetitionService>().AsSingle();
             Container.BindInterfacesAndSelfTo<RepetitionLessonBuilder>().AsSingle();
             Container.BindInterfacesAndSelfTo<SentenceQuestionPreparer>().AsSingle();
@@ -95,6 +98,7 @@ namespace Chang
             Container.BindInterfacesAndSelfTo<SelectWordController>().AsSingle();
             Container.BindInterfacesAndSelfTo<SentenceSelectWordController>().AsSingle();
             Container.BindInterfacesAndSelfTo<ProfileController>().AsSingle();
+            Container.BindInterfacesAndSelfTo<GamesController>().AsSingle();
             Container.BindInterfacesAndSelfTo<MascotEditorController>().AsSingle();
             Container.BindInterfacesAndSelfTo<PagesSoundController>().AsSingle();
 
