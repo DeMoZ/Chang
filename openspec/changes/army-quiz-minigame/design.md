@@ -6,7 +6,7 @@ This change is split across three repositories. Each part says where it lives:
 - **Part B — `DeMoZ/ChangGamesSdk`: the minigame SDK.** A small UPM package with the contract between the host and a game, plus a fake host for standalone development. Spec: `specs/games-sdk/spec.md`.
 - **Part C — `DeMoZ/MythArmy`: the game.** Its own Unity project and UPM package: data-oriented battle (custom ECS), batched rendering, units, enemies, waves, run and permanent progression, achievements, paywall UI. Spec: `specs/myth-army/spec.md`.
 
-Parts B and C are planned here because their repos do not exist yet. At bootstrap (tasks.md §0) each repo gets its own OpenSpec, seeded with its part of this plan; from then on that repo's change is where its tasks are ticked. Before this change is archived in Chang, `specs/games-sdk/` and `specs/myth-army/` are deleted from it (they live on in their repos), so Chang's `openspec/specs/` only gets `games-host`.
+Parts B and C are planned here because their repos were empty when this plan was written (both created public on GitHub on 2026-12-04, cloned to `~/Git/ChangGamesSdk` and `~/Git/MythArmy`). At bootstrap (tasks.md §0) each repo gets its own OpenSpec, seeded with its part of this plan; from then on that repo's change is where its tasks are ticked. Before this change is archived in Chang, `specs/games-sdk/` and `specs/myth-army/` are deleted from it (they live on in their repos), so Chang's `openspec/specs/` only gets `games-host`.
 
 ## Context
 
@@ -60,11 +60,11 @@ Why A: it is the standard Unity way to share code between projects; asmdefs enfo
 
 | Repo | Content | Package | Consumed by |
 |---|---|---|---|
-| `DeMoZ/ChangGamesSdk` | the package at the repo root, no Unity project; own `openspec/` | `com.kruchaang.games.sdk` (namespace `KruChaang.Games`) | Chang and every game, git URL `git@github.com:DeMoZ/ChangGamesSdk.git#v0.1.0` |
-| `DeMoZ/MythArmy` | Unity project + embedded package; own `openspec/` | `com.kruchaang.mytharmy` (namespace `MythArmy`) | Chang, `git@github.com:DeMoZ/MythArmy.git?path=Packages/com.kruchaang.mytharmy#v0.1.0` |
+| `DeMoZ/ChangGamesSdk` | the package at the repo root, no Unity project; own `openspec/` | `com.kruchaang.games.sdk` (namespace `KruChaang.Games`) | Chang and every game, git URL `https://github.com/DeMoZ/ChangGamesSdk.git#v0.1.0` |
+| `DeMoZ/MythArmy` | Unity project + embedded package; own `openspec/` | `com.kruchaang.mytharmy` (namespace `MythArmy`) | Chang, `https://github.com/DeMoZ/MythArmy.git?path=Packages/com.kruchaang.mytharmy#v0.1.0` |
 | `DeMoZ/Chang` | the host | — | — |
 
-A `package.json` cannot declare git dependencies, so every consuming project lists the SDK git URL in its own `Packages/manifest.json`; the game's `package.json` names `com.kruchaang.games.sdk` with the same version, which the project-level entry satisfies. The SDK has no dependencies beyond `com.unity.ugui` (for `TMP_FontAsset` in the theme), so no UniTask in the contract: callbacks and events only.
+Both repos are **public**, so the HTTPS git URLs resolve on any machine (CI included) without SSH keys. A `package.json` cannot declare git dependencies, so every consuming project lists the SDK git URL in its own `Packages/manifest.json`; the game's `package.json` names `com.kruchaang.games.sdk` with the same version, which the project-level entry satisfies. The SDK has no dependencies beyond `com.unity.ugui` (for `TMP_FontAsset` in the theme), so no UniTask in the contract: callbacks and events only.
 
 **Assets.** Game code is in the main build; the game's prefabs, sprites, atlas and config are added by Chang to a remote Addressables group `Games` (assets inside an immutable package can be addressable entries of the host's group) and are downloaded the first time the game is opened. The small `MinigameDefinition` assets (id, texts, icon, entry address) are referenced by Chang's `GamesCatalog` in `Resources`. A new game version means: bump the tag in Chang's manifest, rebuild the Addressables content and the app together (bundles serialize the game's script layouts).
 
@@ -75,15 +75,15 @@ New folder `Game/Games/` (Assembly-CSharp unless said otherwise):
 | File | What |
 |---|---|
 | `GamesCatalog.cs` | `ScriptableObject` in `Assets/Project/Resources/GamesCatalog.asset`: `List<MinigameDefinition> Games` |
-| `GamesHostConfig.cs` | `ScriptableObject` in `Resources`: `CorrectFeedbackSeconds 0.5`, `SaveIntervalSeconds 10`, `Products` (id, type NonConsumable, fallback price text) — first product `mytharmy.full`, `175 THB` |
+| `GamesHostConfig.cs` | `ScriptableObject` in `Resources`: `CorrectFeedbackSeconds 0.5`, `SaveIntervalSeconds 10`, `Products` (id, type NonConsumable, dev price text) — first product `mytharmy.full`, `175 THB` (the intended web price) |
 | `MainTabs/GamesScreen/GamesController.cs`, `GamesView.cs`, `GameCardItem.cs` | the Games tab (A3) |
 | `FSM/GameFSMStates/MinigameState.cs` | `StateType.Minigame` (appended); runs `MinigameHostController` |
 | `MinigameHostController.cs` | loads, launches, pauses and ends a game (A3) |
-| `ChangGameHost.cs` | `IGameHost`: composes the services below; `RequestExit()` |
+| `ChangGameHost.cs` | `IGameHost`: composes the services below; `RequestExit()`, `RequestSignIn()` |
 | `GameSaveService.cs` | `IGameSave` over `ProfileData.Games` (A4) |
 | `Questions/QuestionService.cs`, `QuestionSession.cs`, `QuestionPanelView.cs`, `QuestionPresetBuilder.cs`, `BlurSnapshot.cs` | `IQuestionService` and the compact panel (A5) |
 | `Purchases/EntitlementService.cs`, `IPurchaseProvider.cs`, `DevPurchaseProvider.cs`, `UnavailablePurchaseProvider.cs` | `IEntitlements` (A6) |
-| `GameLocalization.cs`, `GameAudio.cs`, `GameTheme.cs`, `PlayerContext.cs` | thin adapters over `LocalizationManager` (SimpleLocalization), the app's audio, the design-system fonts and colors, the profile |
+| `GameLocalization.cs`, `GameAudio.cs`, `GameTheme.cs`, `PlayerContext.cs` | thin adapters: the game's own localization table read in the language of `LocalizationService` (A7), the app's audio, the design-system fonts and colors, the profile and sign-in state |
 | `Core/Chang.Games.Core.asmdef` + `PresetRules.cs`, `GameSlotMerge.cs`, `EntitlementMerge.cs` | plain C# rules with EditMode tests (A8); references `KruChaang.Games.Sdk` only |
 
 `GameInstaller` binds `GamesCatalog`, `GamesHostConfig` (`FromScriptableObjectResource`), `SentenceQuestionPreparer`, `QuestionPresetBuilder`, `QuestionService`, `EntitlementService` (with the provider chosen in A6), `GameSaveService`, `ChangGameHost`, `MinigameHostController`, `GamesController` and the `GamesView` / `QuestionPanelView` / `MinigameRoot` scene references.
@@ -103,9 +103,10 @@ stateDiagram-v2
 ```
 
 - `MainTabType.Games` appended; tab order on screen: Words, Sentences, Repeat, Games, Profile. `MainUiView` gets `gamesToggle` and the `"Games"` cases; `LobbyController.Init(onExitState, onMinigame)` adds `GamesController` to `OnToggleSelectedAsync`; `LobbyState` returns `StateType.Minigame` with the chosen game id.
-- `GamesController` fills a `ScrollRect` with one `GameCardItem` per catalog entry: icon, title, description (`IGameLocalization` with the definition's fallback texts). States: Available; Locked with a reason — `Games.Card.NeedsLesson` when `RequiresPlayedWords` and `RepetitionService.HasPlayedWords()` is false, `Games.Card.UpdateApp` when the definition's `SdkMajor` differs from `SdkInfo.Major`.
+- `GamesController` fills a `ScrollRect` with one `GameCardItem` per catalog entry: icon, title, description (from the definition's localization table, A7, with the definition's fallback texts). States: Available; Locked with a reason — `Games.Card.NeedsLesson` when `RequiresPlayedWords` and `RepetitionService.HasPlayedWords()` is false, `Games.Card.UpdateApp` when the definition's `SdkMajor` differs from `SdkInfo.Major`.
 - `MinigameHostController.Enter(gameId)`: shows the loading popup with progress, `Addressables.DownloadDependenciesAsync(entryAddress)` then `InstantiateAsync` under `MinigameRoot` (a full-screen `RectTransform` on its own canvas in `Game.unity`, above the lobby, below popups), gets the `IMinigame` component, calls `Launch(host, root)`. A failed download shows `Games.LoadFailed` and returns to the Games tab.
 - `ChangGameHost.RequestExit()` → `IMinigame.End()`, `IGameSave.Flush()`, release the instance and handle, any open question session closed → `StateType.Lobby` on the Games tab.
+- `ChangGameHost.RequestSignIn()` (only for a guest; ignored for a signed-in player) → the same exit steps, then `StateType.Lobby` on the **Profile** tab with the guest upgrade card open (**Continue with Google** / **Save my progress**, `Docs/save-and-auth.md`). Linking keeps the player id; switching to an existing account reboots and merges the guest data (the game slot by `MergeRank`, entitlements as a union, A4/A6). The game is not relaunched by the host: the player opens it again from the Games tab.
 - `MinigameState` forwards `OnApplicationPause` / `OnApplicationFocus` to `IMinigame.SetPaused` and flushes the save on pause.
 - Penpot: `TabBar` gets a fifth tab `Tab / Games` (`icon / games`) and variant `TabBar/Games`; the builder adds `Tab("Games", "Lobby.Tab.Games")` and divides the label width by 5. Screen `Games · List` and component `GameCard` (Available, Locked).
 
@@ -159,14 +160,19 @@ stateDiagram-v2
 
 ### A6. Entitlements and purchases
 
-- `IEntitlements` (SDK): `Has(productId)`, `GetProduct(productId) → ProductInfo { Id, CanPurchase, PriceText }`, `Purchase(productId, onDone(PurchaseResult))`, `event Changed(productId)`.
-- `EntitlementService`: records in `ProfileData.Entitlements` (`List<EntitlementRecord>`: `ProductId`, `Source` (`dev` now; store names later), `GrantedAtUtc`), saved with the profile to the account (local + Cloud Save), so an unlock follows the account to every device and platform. Guest → account merge: union of records (`EntitlementMerge.Union`). Products come from `GamesHostConfig.Products`.
+- `IEntitlements` (SDK): `Has(productId)`, `GetProduct(productId) → ProductInfo { Id, CanPurchase, NeedsSignIn, PriceText }`, `Purchase(productId, onDone(PurchaseResult))`, `event Changed(productId)`.
+- `EntitlementService`: records in `ProfileData.Entitlements` (`List<EntitlementRecord>`: `ProductId`, `Source` (`dev` now; store names later), `GrantedAtUtc`), saved with the profile to the account (local + Cloud Save), so an unlock follows the account to every device and **counts on every platform**, whichever store sold it (owner decision). Guest → account merge: union of records (`EntitlementMerge.Union`). Products come from `GamesHostConfig.Products`.
+- **Sign-in before buying** (owner decision): `EntitlementService` checks `IPlayerContext.IsGuest` before the provider. For a guest `GetProduct` sets `NeedsSignIn = true` and `Purchase` returns `PurchaseResult.NeedsSignIn` at once, with no provider call, for every provider (the dev one too). The game then calls `IGameHost.RequestSignIn()` (A3). The Editor grant/revoke menu items work for guests too (testing only).
+- **Price**: `PriceText` always comes from the provider: the store's own localized price on the real providers, the config text on the dev provider. 175 THB is the intended web price; the store prices are chosen in the purchase follow-ups, leaning to the lowest price point of each store (App Store and Google Play tiers, a Stars amount on Telegram).
 - `IPurchaseProvider`: `bool IsAvailable`, `string GetPriceText(productId)`, `void Purchase(productId, Action<PurchaseResult>)`. Bound by build: Editor and development builds → `DevPurchaseProvider` (grants at once, `Source = dev`, shows the config price text); release builds → `UnavailablePurchaseProvider` (`CanPurchase = false`; the game shows "coming soon"). A debug menu item **Chang → Games → Grant / Revoke mytharmy.full** in the Editor.
 - **Decision: real payment providers go to follow-up changes**, not this one. Reason: each platform needs its own store setup and rules — Google Play Billing and App Store (Unity IAP) with store accounts, products and price points; the web needs a checkout provider with server-side confirmation; Telegram Mini Apps must sell digital goods for Telegram Stars through the bot; and every provider needs server-side receipt validation (for example Unity Cloud Code writing protected player data) because a client-written Cloud Save entry can be faked. None of it exists in the project yet, and none of it changes the game or the contract: providers plug in behind `IPurchaseProvider`. This change ships the full paywall flow with the dev unlock; in production the unlock button shows "coming soon" until the follow-up lands. Planned follow-ups: `games-purchases-mobile` (Unity IAP: Google Play, App Store, restore), `games-purchases-web` (web checkout + Cloud Code validation), `games-purchases-telegram` (Stars).
+- **Concern for the follow-ups — store rules on cross-platform unlocks.** Honouring an unlock bought elsewhere is allowed by the App Store's multiplatform-services rule only while the same unlock is also sold through in-app purchase in the iOS app, and the iOS app must not point players to the web price or checkout; Google Play and Telegram (digital goods for Stars only) have similar rules. Each follow-up re-checks the current store rules before it ships, and the iOS one keeps its IAP product even if most sales come from the web.
 
 ### A7. Localization, audio, theme
 
-- `IGameLocalization.Get(key, fallback)` → `LocalizationManager` with the English fallback when the key is missing; `Changed` on language switch. Game keys (`MythArmy.*`) and host keys (`Games.*`, `Question.*`, `Lobby.Tab.Games`) are rows of Chang's `Lobby` sheet (tasks.md §20); CSVs are not edited.
+- **Game texts live in the game's own sheet** (owner decision), not in Chang's sheets. Each game owns a localization sheet with the columns of Chang's sheets (`Key,English,Russian,…`, language names as in `Languages`). For Myth Army: the sheet `MythArmy` (in a Google spreadsheet chosen by the owner, shared "anyone with the link can view" like Chang's), downloaded in the MythArmy repo by the Editor menu **MythArmy → Localization → Download Sheet** (`Editor/LocalizationDownloader.cs`: the sheet's CSV export URL from `Editor/MythArmyLocalizationSettings.asset` with the spreadsheet id and sheet name) into `Packages/com.kruchaang.mytharmy/Content/Localization/MythArmy.csv`. The CSV is never edited by hand (the next download overwrites it); it is committed and ships with the package tag, so Chang gets new game texts with a tag bump. Chang's `LocalizationSettings.asset` does not list it.
+- `MinigameDefinition.Localization` (a `TextAsset`) points at that CSV. The host parses it once with the SDK's `LocalizationTable` when the Games tab is built (the card texts) and keeps it for the running game.
+- `IGameLocalization.Get(key, fallback)` → the game's table in the current UI language of `LocalizationService`, else English, else the fallback from the game's code; `Changed` on language switch. Host keys (`Games.*`, `Question.*`, `Lobby.Tab.Games`) stay rows of Chang's `Lobby` sheet (tasks.md 20.1); Myth Army rows go to its own sheet (tasks.md 20.2); CSVs are not edited by hand.
 - `IGameAudio`: `Muted` from the app settings, `PlayOneShot(clip, volume)` through one `AudioSource` of the host.
 - `IGameTheme`: the design-system `TMP_FontAsset`s (regular, bold; Thai fallback included) and five colors (accent, surface, text, positive, negative) from the theme tokens, so game texts look like Chang.
 
@@ -201,9 +207,9 @@ Contract (`KruChaang.Games`):
 | Type | Members |
 |---|---|
 | `SdkInfo` | `const int Major = 0`, `const int Minor = 1` |
-| `MinigameDefinition : ScriptableObject` | `Id`, `TitleKey`, `TitleFallback`, `DescriptionKey`, `DescriptionFallback`, `Sprite Icon`, `EntryAddress`, `SdkMajor`, `RequiresPlayedWords` |
+| `MinigameDefinition : ScriptableObject` | `Id`, `TitleKey`, `TitleFallback`, `DescriptionKey`, `DescriptionFallback`, `Sprite Icon`, `TextAsset Localization`, `EntryAddress`, `SdkMajor`, `RequiresPlayedWords` |
 | `IMinigame` (on the entry prefab) | `Launch(IGameHost host, RectTransform root)`, `SetPaused(bool)`, `End()` |
-| `IGameHost` | `Player`, `Save`, `Questions`, `Entitlements`, `Localization`, `Audio`, `Theme`, `RequestExit()` |
+| `IGameHost` | `Player`, `Save`, `Questions`, `Entitlements`, `Localization`, `Audio`, `Theme`, `RequestExit()`, `RequestSignIn()` |
 | `IPlayerContext` | `IsGuest`, `NativeLanguage`, `LearnLanguage` |
 | `IGameSave` | `GameSaveSlot Load()`, `Store(GameSaveSlot)`, `Flush()` |
 | `GameSaveSlot` | `Version`, `MergeRank`, `Json` |
@@ -213,12 +219,13 @@ Contract (`KruChaang.Games`):
 | `QuestionAvailability` | `State` (`Available`, `NeedsPlayedWords`, `NeedsPlayedSentences`, `Unsupported`), `MinWords` |
 | `AnswerResult` | `IsCorrect`, `Kind` |
 | `IEntitlements` | `Has`, `GetProduct`, `Purchase`, `event Changed` |
-| `ProductInfo`, `PurchaseResult` | `Id`, `CanPurchase`, `PriceText`; `Success`, `Cancelled`, `Failed`, `NotAvailable` |
+| `ProductInfo`, `PurchaseResult` | `Id`, `CanPurchase`, `NeedsSignIn`, `PriceText`; `Success`, `Cancelled`, `Failed`, `NotAvailable`, `NeedsSignIn` |
 | `IGameLocalization` | `Get(key, fallback)`, `event Changed` |
+| `LocalizationTable` | `static Parse(string csv)` (RFC 4180 quoting: commas, quotes, line breaks), `TryGet(key, languageName, out text)` with the English column as fallback, `Keys` |
 | `IGameAudio` | `Muted`, `PlayOneShot(AudioClip, float)` |
 | `IGameTheme` | `Font`, `BoldFont`, `Accent`, `Surface`, `Text`, `Positive`, `Negative` |
 
-Testing assembly: `FakeGameHost` (all services in memory), `MemoryGameSave`, `FakeQuestionService` (a runtime-built uGUI panel in the given area with "Right" / "Wrong" buttons and the preset described in text; also scriptable from tests: `AnswerNext(bool)`), `FakeEntitlements` (`Grant`, `Revoke`, configurable `CanPurchase` and price), `FakeLocalization` (returns the fallback), `FakeAudio`, `FakeTheme` (TMP default font). Versioning: semver tags `vX.Y.Z`; a breaking change raises `Major`, and Chang disables cards whose `SdkMajor` differs.
+Testing assembly: `FakeGameHost` (all services in memory; `SignInRequested` event, `RequestSignIn()` turns a guest into a signed-in player), `FakePlayerContext` (settable `IsGuest`), `MemoryGameSave`, `FakeQuestionService` (a runtime-built uGUI panel in the given area with "Right" / "Wrong" buttons and the preset described in text; also scriptable from tests: `AnswerNext(bool)`), `FakeEntitlements` (`Grant`, `Revoke`, configurable `CanPurchase` and price, `NeedsSignIn` / `PurchaseResult.NeedsSignIn` while the player context is a guest), `FakeLocalization` (an optional `LocalizationTable` and language; returns the table text, else the fallback), `FakeAudio`, `FakeTheme` (TMP default font). Versioning: semver tags `vX.Y.Z`; a breaking change raises `Major`, and Chang disables cards whose `SdkMajor` differs.
 
 ---
 
@@ -237,17 +244,18 @@ MythArmy/                         Unity 6000.3.12f1, Built-in RP, portrait 1080�
                                   views, renderer, paywall, camp (references Core + SDK)
     Runtime/Shaders/              MythArmyBatch.shader (unlit, atlas, vertex color)
     Content/                      atlas, materials, prefabs (MythArmyEntry), MythArmyDefinition.asset,
-                                  MythArmyConfig.asset
-    Editor/                       MythArmy.Editor.asmdef — atlas packing, config validation
+                                  MythArmyConfig.asset, Localization/MythArmy.csv (downloaded, never edited)
+    Editor/                       MythArmy.Editor.asmdef — atlas packing, config validation,
+                                  localization sheet download (MythArmyLocalizationSettings.asset)
     Tests/Editor/                 MythArmy.Core.Tests, MythArmy.Game.Tests (with SDK Testing)
   Assets/Dev/                     DevScene.unity + DevBootstrap (FakeGameHost), dev fonts
   Assets/Benchmarks/              StressScene.unity (caps at full, frame-time readout)
   Tools/Balance/myth_sim.js       the balance script (C5)
   Docs/                           README, architecture, balance, art style
-  openspec/                       first change myth-army-mvp seeded from specs/myth-army + this Part C + tasks §10–§18
+  openspec/                       first change myth-army-mvp seeded from specs/myth-army + this Part C + tasks §10–§18, 20.2
 ```
 
-Standalone: `DevScene` creates a `FakeGameHost`, instantiates `MythArmyEntry` and calls `Launch`, so the whole game is playable and testable without Chang.
+Standalone: `DevScene` creates a `FakeGameHost` (with `FakeLocalization` over `MythArmy.csv` and a language picker), instantiates `MythArmyEntry` and calls `Launch`, so the whole game is playable and testable without Chang.
 
 ### C2. ECS: options and choice
 
@@ -384,9 +392,10 @@ A toast shows the achievement and its points; the Camp screen lists all achievem
 ### C7. Paywall
 
 - `RunLevelCap 100`: in the free version the sum of all unit levels in a run cannot pass 100 (the Guard's starting level counts; permanent ranks do not). Product `mytharmy.full` (`IEntitlements.Has`) removes the cap for good.
-- The correct answer that reaches 100 still upgrades its unit; the game then closes the question session and shows the **paywall panel** once: title "Your army reached 100 levels", the price from `GetProduct` (`175 THB` fallback text) on **Unlock forever** (or a disabled **Coming soon** when `CanPurchase` is false), **Start over (+N points)**, **Keep fighting** (closes; the battle goes on with the capped army).
+- The correct answer that reaches 100 still upgrades its unit; the game then closes the question session and shows the **paywall panel** once: title "Your army reached 100 levels", the price text from `GetProduct` (the provider's price; the dev provider shows `175 THB`) on **Unlock forever** (or a disabled **Coming soon** when `CanPurchase` is false; for a guest, `NeedsSignIn`, **Sign in to unlock** with a short line that the purchase is kept on the account; **Coming soon** wins over sign-in when both apply), **Start over (+N points)**, **Keep fighting** (closes; the battle goes on with the capped army).
 - While capped, every row's Answer button shows a lock and opens the paywall instead of a question. Learning is not blocked elsewhere: lessons and repetition stay free.
-- `Purchase` → `Success`: the cap is removed at once, rows become available, toast `Unlocked`; `Cancelled` / `Failed`: the paywall stays with a short message. `Entitlements.Changed` from another source (merge, restore) also removes the cap.
+- Guest: **Sign in to unlock** calls `IGameSave.Flush()` and then `IGameHost.RequestSignIn()`; no purchase is started. The host leaves the game for its sign-in; opening the game again loads the (kept or merged) slot, and the paywall shows **Unlock forever** at the next cap or from a capped row.
+- `Purchase` → `Success`: the cap is removed at once, rows become available, toast `Unlocked`; `Cancelled` / `Failed`: the paywall stays with a short message; `NeedsSignIn` (the player became a guest meanwhile): the button switches to **Sign in to unlock**. `Entitlements.Changed` from another source (merge, restore) also removes the cap.
 - No in-game currency anywhere; answers stay the only "payment" inside the game.
 
 ### C8. Screens and look
@@ -395,7 +404,7 @@ A toast shows the achievement and its points; the Camp screen lists all achievem
 - Tier presets (`MythArmyConfig.Presets`, same as the previous plan): 1 Guard Select Word, Thai word + sound, 4 translations; 2 Archer translation → 6 Thai words; 3 Twin Blades sound only → 6 translations; 4 Spear Thrower 2 places, 0 extra; 5 Net Caster 3 places, 2 extra; 6 Blowgun Hunter 3 places, 3 extra, no transliteration; 7 War Drummer 4 places, 3 extra, no transliteration; 8 Rocketeer sound only, 4 places, 4 extra, no translation. Row availability: tier N > 1 needs tier N−1 at `UnlockLevel` and `GetAvailability(preset) == Available`; the reason text comes from the availability.
 - **Art: top-down and cartoony.** Bodies seen from above (a slight tilt allowed for readability), bold outlines, round shapes, team rims (warm for the army, cool and ghostly for enemies), readable at 16–24 px on a phone; 64 px atlas cells, projectiles 32 px. **No guts, no blood, no blood decals or splatter, no corpses**: a death is a small puff of smoke or a sparkle, a ghost fades into a wisp. Krasue is a floating head with a glowing ribbon, no organs. No religious objects (no spirit houses, no temple guardians). Thai old-soldier clothes (pha chong kraben, sash), no real-army insignia. The school hut (base) and the bamboo-grove gate in the same top-down style; the road on grass with a few props.
 - UI screens are drawn in Chang's Penpot file (page "Myth Army") with the library colors and fonts, then built by hand as prefabs in MythArmy (no shared builder); fonts and colors at runtime from `IGameTheme`.
-- Texts via `IGameLocalization` with English fallbacks in code; the keys are rows of Chang's sheet (tasks.md §20).
+- Texts via `IGameLocalization` with English fallbacks in code; the keys are rows of Myth Army's own `MythArmy` sheet (A7, tasks.md 20.2), not of Chang's sheets.
 
 ### C9. Names (Myth Army direction)
 
@@ -423,7 +432,9 @@ The Thai subtitles need a native speaker's check before release.
 
 - [The game's code ships inside Chang's build; a fix needs an app release] → acceptable: Chang releases often on the web; the alternative (runtime code) is far riskier (A1).
 - [Version skew: Chang's Addressables bundles built against another game version] → bump the tag, rebuild content and app in the same release; `SdkMajor` check disables incompatible games.
-- [Git URL packages need SSH access on the build machine] → the same as the existing submodules; repo visibility is an open question.
+- [Git URL packages must resolve on every build machine] → both repos are public and consumed by HTTPS URLs, so no keys are needed.
+- [Store rules on unlocks bought on another platform (iOS above all)] → the unlock is on the account and counts everywhere; each purchase follow-up re-checks the store rules and keeps an in-app product on iOS (A6).
+- [A guest who signs in to an existing account from the paywall reboots the app] → the game flushes first and the merge keeps the better slot; the player reopens the game from the Games tab.
 - [The host's blur snapshot also captures the live battle field] → only the Army area is cropped; the field above stays live.
 - [Client-written entitlements can be faked] → fine for the dev unlock; real providers (follow-up) validate on a server and write protected data.
 - [Free players at the cap may feel blocked] → lessons stay free, Start over gives points and a stronger next run, the price is low and one-time.
@@ -437,8 +448,18 @@ The Thai subtitles need a native speaker's check before release.
 ## Migration Plan
 
 - No data migration (no production users); missing fields get defaults.
-- Order: SDK `v0.1.0` → Chang host and MythArmy in parallel → MythArmy `v0.1.0` → Chang integration → local WebGL → `dev` → `staging` → production (`Docs/build-and-deploy.md`), with the localization rows downloaded before the release build. Production shows "coming soon" on the unlock until a purchase follow-up lands.
+- Order: SDK `v0.1.0` → Chang host and MythArmy in parallel → MythArmy `v0.1.0` (its `MythArmy.csv` downloaded before the tag) → Chang integration → local WebGL → `dev` → `staging` → production (`Docs/build-and-deploy.md`), with Chang's `Lobby` rows downloaded before the release build. Production shows "coming soon" on the unlock until a purchase follow-up lands.
 - Rollback: Cloudflare Pages rollback; the extra profile fields are ignored by an older client; removing the catalog entry hides the game.
+
+## Owner answers (2026-12-04)
+
+1. `DeMoZ/ChangGamesSdk` and `DeMoZ/MythArmy` are **public**; the agent creates them (done 2026-12-04), clones them to `~/Git/ChangGamesSdk` and `~/Git/MythArmy`, creates the MythArmy Unity project in batch mode and seeds both OpenSpecs (tasks.md §0).
+2. An unlock bought on one platform counts on **all** platforms (entitlement on the account); store rules are a concern for the purchase follow-ups (A6).
+3. The player **must sign in** before buying; for a guest the paywall's unlock leads to sign-in first (A3, A6, C7).
+4. Prices are chosen later, leaning to the lowest price point of each store; 175 THB stays the intended web price; the price text comes from the provider (A6).
+5. Ranks can be bought at any time (C6) — confirmed.
+6. A run continues across sessions (saved wave, levels and progress; a battle in progress is not saved, C6) — confirmed.
+7. Game texts go to a **separate localization sheet** owned by the game package (A7); host keys stay in Chang's sheets.
 
 ## Decisions made without the owner (please review)
 
@@ -454,10 +475,10 @@ The Thai subtitles need a native speaker's check before release.
 10. **Points per restart** `floor(W^1.5 + 0.5 L)`; **ranks** cost `10 + 5r`, ×1.25 damage and HP each, max 20; ranks buyable any time in the Camp.
 11. **Cap counts the Guard's starting level**; at the cap the Answer buttons open the paywall and the battle keeps running.
 12. **Achievements**: the 12 of C6.
-13. **Purchases**: dev unlock only in this change; release builds show "coming soon"; real providers in three follow-ups (A6).
+13. **Purchases**: dev unlock only in this change; release builds show "coming soon"; real providers in three follow-ups (A6); a guest gets **Sign in to unlock**, which leaves the game for the host's guest sign-in (A3, A6).
 14. **Entitlement stored in the profile** (local + Cloud Save), merged as a union.
 15. **Save slot merge** by `MergeRank` (lifetime points first).
-16. **Game texts in Chang's `Lobby` sheet** (`MythArmy.*`), English fallbacks in the game code.
+16. **Game texts in the game's own `MythArmy` sheet**, downloaded into the package as `MythArmy.csv` and read through `IGameLocalization`; host texts stay in Chang's `Lobby` sheet; English fallbacks in the game code (owner decision, A7).
 17. **Game UI built by hand** in MythArmy from Penpot designs; fonts and colors from the host theme.
 18. **Rendering into a render texture with a command buffer**, no camera or layers.
 19. **Game assets in a remote Addressables group of Chang**, downloaded on first open.
@@ -466,11 +487,7 @@ The Thai subtitles need a native speaker's check before release.
 ## Open Questions
 
 - Final name (C9) and a native check of the Thai subtitle.
-- Repo visibility: SDK and MythArmy public or private? (Private works for Roman's machine over SSH, like the submodules.)
-- Purchases: order of the follow-ups (web first? mobile first?), and whether an unlock bought on one platform should unlock the others (store rules on iOS may limit how this is offered). Does a guest need to sign in before buying (planned for the real providers: yes)?
-- Price on each store: 175 THB may not be an exact App Store price point; Telegram needs a price in Stars.
-- Should the run continue across sessions as planned (saved wave and levels), or should leaving the game end the run?
+- Purchases: order of the follow-ups (web first? mobile first?).
 - Is a 0.5 s "right" state before the next question fine, or should it be truly instant?
-- Should Camp ranks be buyable only between runs (planned: any time)?
-- Game texts: a separate localization sheet for minigames instead of `Lobby`?
 - Which tab position for Games (planned: before Profile)?
+- Which Google spreadsheet holds the `MythArmy` sheet: a new tab in Chang's localization spreadsheet or a spreadsheet of its own (A7; the downloader takes either)?

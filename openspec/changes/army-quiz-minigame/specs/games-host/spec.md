@@ -147,34 +147,71 @@ Lessons and repetition SHALL hide sentence words, add mix words, check sentence 
 - **THEN** the hidden words, mix words, results and logs are the same as before
 
 ### Requirement: Entitlements
-The host SHALL keep the player's unlocked products in the profile, saved locally and in the cloud with the account, so an unlock is kept on every device and platform of the account. A game SHALL be able to ask whether a product is unlocked, get its price text and whether it can be bought, start a purchase and be told when an unlock changes. When a guest's data is merged into an account, the unlocks of both SHALL be kept.
+The host SHALL keep the player's unlocked products in the profile, saved locally and in the cloud with the account. A game SHALL be able to ask whether a product is unlocked, get its price text and whether it can be bought, start a purchase and be told when an unlock changes. The price text SHALL come from the purchase provider. When a guest's data is merged into an account, the unlocks of both SHALL be kept.
 
-#### Scenario: Unlock follows the account
-- **WHEN** the player unlocks Myth Army's full version and signs in on another device
-- **THEN** Myth Army reports the full version as unlocked there
+#### Scenario: Unlock is reported
+- **WHEN** the player has Myth Army's full version unlocked and the game asks for it
+- **THEN** the host reports the product as unlocked
 
 #### Scenario: Guest merge keeps unlocks
-- **WHEN** a guest who unlocked a product signs in to an account without it
+- **WHEN** a guest who has a product unlocked (for example by the Editor grant) signs in to an account without it
 - **THEN** the account has the product unlocked
 
+### Requirement: Unlock on every platform
+An unlock SHALL be kept on every device of the account and SHALL count on every platform (web, Android, iOS, Telegram), whichever platform it was bought on.
+
+#### Scenario: Unlock follows the account
+- **WHEN** the player unlocks Myth Army's full version on one platform and signs in to the same account on another device and platform
+- **THEN** Myth Army reports the full version as unlocked there
+
+### Requirement: Sign-in before buying
+Only a signed-in player (not a guest) SHALL be able to buy a product. For a guest, a product SHALL report that sign-in is needed, and a purchase attempt SHALL report that sign-in is needed without unlocking anything or taking a payment. A game SHALL be able to ask the host for sign-in: the host SHALL save the game's pending data, leave the game and open the guest sign-in (the guest upgrade card of the Profile tab), so the guest's progress is kept or merged into the account by the usual rules.
+
+#### Scenario: Guest purchase attempt
+- **WHEN** a game starts a purchase while the player is a guest
+- **THEN** the purchase reports that sign-in is needed and the product stays locked
+
+#### Scenario: Game asks for sign-in
+- **WHEN** a guest's game asks the host for sign-in
+- **THEN** the game's data is saved, the game is left, and the lobby shows the guest sign-in on the Profile tab
+
+#### Scenario: Buying after sign-in
+- **WHEN** the player has signed in from the guest sign-in and opens the game again
+- **THEN** the game loads its progress (the guest's slot kept or merged), the product no longer reports that sign-in is needed, and a purchase can be started
+
 ### Requirement: Dev unlock only
-In the Editor and in development builds, a purchase SHALL unlock the product at once (a test unlock), and the Editor SHALL have menu items to grant and revoke it. In release builds, products SHALL report that they cannot be bought yet, and no real payment SHALL be taken.
+In the Editor and in development builds, a purchase by a signed-in player SHALL unlock the product at once (a test unlock), with the configured price text (175 THB, the intended web price), and the Editor SHALL have menu items to grant and revoke it for any player. In release builds, products SHALL report that they cannot be bought yet, and no real payment SHALL be taken.
 
 #### Scenario: Test unlock
-- **WHEN** the player buys the Myth Army full version in a development build
+- **WHEN** a signed-in player buys the Myth Army full version in a development build
 - **THEN** the product is unlocked at once, saved to the profile, and the game is told
 
 #### Scenario: Release build
 - **WHEN** a game asks for a product in a release build
 - **THEN** the product reports that it cannot be bought, and a purchase attempt reports that it is not available
 
-### Requirement: Localization, audio and theme for games
-The host SHALL give games their texts through the UI localization sheet, with the game's English fallback shown when a key is missing, and SHALL tell a game when the language changes. It SHALL give games the app's mute setting and a way to play a sound, and the design-system fonts (with Thai) and colors.
+### Requirement: Localization for games
+The host SHALL give a game its texts from the game's own localization table, shipped with the game and named in its definition (not from the host's sheets), in the current interface language, else English, else the game's fallback text; the game's card texts in the Games tab SHALL come from the same table. The host's own texts for games SHALL stay in the host's UI sheet. The host SHALL tell a game when the language changes.
 
 #### Scenario: Missing key
-- **WHEN** a game text key is not in the localization sheet yet
+- **WHEN** a game text key is not in the game's localization table yet
 - **THEN** the game's English fallback text is shown
+
+#### Scenario: Game's own table
+- **WHEN** the interface language is Russian and the game's table has a Russian text for a key that no host sheet has
+- **THEN** the game shows the Russian text
+
+#### Scenario: Card texts
+- **WHEN** the Games tab shows the Myth Army card
+- **THEN** its title and description come from Myth Army's localization table in the interface language
 
 #### Scenario: Language switch
 - **WHEN** the player changes the interface language while a game is running
 - **THEN** the game is told and shows its texts in the new language
+
+### Requirement: Audio and theme for games
+The host SHALL give games the app's mute setting and a way to play a sound, and the design-system fonts (with Thai) and colors.
+
+#### Scenario: Muted app
+- **WHEN** the app's sound is muted and a game plays a sound through the host
+- **THEN** no sound is heard

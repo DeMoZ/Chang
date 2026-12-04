@@ -245,7 +245,7 @@ Start over SHALL grant permanent points equal to `floor(PointsWaveFactor × W^Po
 - **THEN** the player gets 11 permanent points
 
 ### Requirement: Permanent progress
-Each unit type SHALL have a permanent rank from 0 to the config maximum (20), bought with permanent points in the Camp screen. The next rank SHALL cost `RankBaseCost + RankCostStep × rank` points (defaults 10 and 5), and each rank SHALL multiply that unit's damage and HP by the config rank multiplier (1.25), from the next spawn on, in this and every later run. Ranks and points SHALL never be lost by starting over.
+Each unit type SHALL have a permanent rank from 0 to the config maximum (20), bought with permanent points in the Camp screen at any time, during a run too. The next rank SHALL cost `RankBaseCost + RankCostStep × rank` points (defaults 10 and 5), and each rank SHALL multiply that unit's damage and HP by the config rank multiplier (1.25), from the next spawn on, in this and every later run. Ranks and points SHALL never be lost by starting over.
 
 #### Scenario: Buy a rank
 - **WHEN** the player has 30 points and the Archer is rank 1
@@ -281,7 +281,7 @@ In the free version the sum of all unit levels in a run SHALL not exceed 100 (th
 - **THEN** the paywall opens and no question is asked
 
 ### Requirement: Paywall
-When a run reaches the free cap, the game SHALL close the question panel and show a paywall once, with the one-time unlock of the full version at its price, Start over with the points it gives, and Keep fighting. When the host reports that the product cannot be bought yet, the unlock button SHALL be disabled with a "coming soon" text.
+When a run reaches the free cap, the game SHALL close the question panel and show a paywall once, with the one-time unlock of the full version at the price text the host gives, Start over with the points it gives, and Keep fighting. When the host reports that the product cannot be bought yet, the unlock button SHALL be disabled with a "coming soon" text.
 
 #### Scenario: Reaching the cap
 - **WHEN** a free player's unit levels add up to 99 and the player answers a question correctly
@@ -290,6 +290,13 @@ When a run reaches the free cap, the game SHALL close the question panel and sho
 #### Scenario: Coming soon
 - **WHEN** the host reports that the full version cannot be bought yet
 - **THEN** the paywall's unlock button is disabled and says "coming soon", while Start over and Keep fighting work
+
+### Requirement: Sign in before unlocking
+When the player is a guest and the product can be bought, the paywall's unlock button SHALL say that sign-in comes first and SHALL lead to the host's sign-in instead of a purchase, after the game data is saved.
+
+#### Scenario: Guest unlock
+- **WHEN** a guest taps the unlock button on the paywall
+- **THEN** the game saves, asks the host for sign-in and starts no purchase; after signing in and opening the game again the run and permanent progress are there and the unlock can be bought
 
 ### Requirement: Full version unlock
 When the full version is unlocked, by a purchase or by the host reporting the unlock, the cap SHALL be removed at once and for good.
@@ -313,8 +320,12 @@ The Back button SHALL ask the host to exit. The battle in progress SHALL be drop
 - **THEN** the host returns to its lobby, and opening the game again starts the saved wave from its beginning
 
 ### Requirement: Localized texts
-Every text of the game SHALL come from the host's localization with an English fallback in the game.
+Every text of the game, its Games-tab card included, SHALL come from Myth Army's own localization sheet, shipped with the game as a CSV and read through the host's localization, with an English fallback in the game's code. No Myth Army text SHALL be in the host's sheets.
 
 #### Scenario: Missing key
-- **WHEN** a Myth Army key is not in the host's localization yet
+- **WHEN** a Myth Army key is not in the game's localization sheet yet
 - **THEN** its English text is shown
+
+#### Scenario: Standalone texts
+- **WHEN** the game runs standalone with the fake host and its downloaded localization CSV
+- **THEN** it shows the texts of the CSV in the chosen language

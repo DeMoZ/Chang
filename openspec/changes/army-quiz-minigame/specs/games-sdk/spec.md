@@ -21,7 +21,7 @@ A game SHALL be started by the host calling `Launch` with the host and the scree
 - **THEN** the game receives `Launch`, `SetPaused(true)`, `SetPaused(false)` and then `End`, in this order
 
 ### Requirement: Game description
-A `MinigameDefinition` asset SHALL describe a game for the host: id, title and description keys with English fallbacks, icon, the Addressables address of the entry prefab, the SDK major version it was built for, and whether it needs played words.
+A `MinigameDefinition` asset SHALL describe a game for the host: id, title and description keys with English fallbacks, icon, the game's localization table (a CSV text asset), the Addressables address of the entry prefab, the SDK major version it was built for, and whether it needs played words.
 
 #### Scenario: Catalog entry
 - **WHEN** a host reads a game's definition
@@ -41,8 +41,26 @@ A game SHALL ask questions by a preset and a screen area and get a session that 
 - **WHEN** a game opens a session and the player answers twice and closes the panel
 - **THEN** the game receives two answer events and then one closed event
 
+### Requirement: Purchase and sign-in contract
+A game SHALL be able to ask the host whether a product is unlocked, get the product's price text, whether it can be bought and whether the player must sign in first, start a purchase and get its result (success, cancelled, failed, not available, sign-in needed), and be told when an unlock changes. `IGameHost` SHALL offer a sign-in request that a game calls for a guest who wants to buy.
+
+#### Scenario: Guest is asked to sign in
+- **WHEN** a game reads a product while the player is a guest
+- **THEN** the product says that sign-in is needed, and a purchase returns the sign-in-needed result
+
+### Requirement: Localization table
+The SDK SHALL include a reader for a game's localization CSV with the columns of the host's sheets (`Key`, then one column per language named like the host's language names, English first), so the host and the fake host read a game's texts the same way. It SHALL return the text in a given language, else English, else nothing, and SHALL handle quoted fields with commas, quotes and line breaks.
+
+#### Scenario: Quoted text
+- **WHEN** the table has a Russian text with a comma and quotes inside a quoted field
+- **THEN** the reader returns the text without the CSV quoting
+
+#### Scenario: Language column missing
+- **WHEN** a text is asked in a language that has no column or an empty cell
+- **THEN** the English text is returned
+
 ### Requirement: Fake host
-The SDK SHALL include a separate testing assembly with a fake host whose services work in memory: a save slot, a question service with a simple panel offering "Right" and "Wrong" buttons that can also be answered from test code, entitlements that can be granted, revoked and made purchasable or not, localization that returns the fallback, audio and a default theme.
+The SDK SHALL include a separate testing assembly with a fake host whose services work in memory: a save slot, a question service with a simple panel offering "Right" and "Wrong" buttons that can also be answered from test code, entitlements that can be granted, revoked and made purchasable or not, localization that returns the text of a given localization table or else the fallback, audio and a default theme.
 
 #### Scenario: Standalone game
 - **WHEN** a game's development scene launches the game with the fake host
@@ -51,3 +69,10 @@ The SDK SHALL include a separate testing assembly with a fake host whose service
 #### Scenario: Scripted answers in a test
 - **WHEN** an EditMode test opens a session on the fake question service and answers it right from code
 - **THEN** the session raises one correct answer event
+
+### Requirement: Fake guest and sign-in
+The fake host SHALL have a player context that can be set to a guest or a signed-in player; its entitlements SHALL report that sign-in is needed while the player is a guest, and its sign-in request SHALL be observable by tests and turn the guest into a signed-in player.
+
+#### Scenario: Fake sign-in
+- **WHEN** a test sets the fake player to a guest and the game requests sign-in
+- **THEN** the fake host raises its sign-in event and the product no longer reports that sign-in is needed
