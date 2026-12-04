@@ -50,6 +50,7 @@ namespace Chang
             Container.BindInterfacesAndSelfTo<RepetitionService>().AsSingle();
             Container.BindInterfacesAndSelfTo<RepetitionLessonBuilder>().AsSingle();
             Container.BindInterfacesAndSelfTo<SentenceQuestionPreparer>().AsSingle();
+            Container.BindInterfacesAndSelfTo<QuestionPresetBuilder>().AsSingle();
             Container.BindInterfacesAndSelfTo<SectionSortService>().AsSingle();
             Container.BindInterfacesAndSelfTo<WordPathHelper>().AsSingle();
             Container.BindInterfacesAndSelfTo<ScreenManager>().AsSingle();
