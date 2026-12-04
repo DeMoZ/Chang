@@ -50,11 +50,10 @@ namespace Chang.Games
         {
             if (_isRunning)
             {
-                _host.SaveService.Tick(Time.deltaTime);
+                _host.SaveService.Tick(Time.unscaledDeltaTime);
             }
         }
 
-        /// <param name="onFinished">true when the game left to the sign-in, false on exit or a failed load</param>
         public void Enter(string gameId, Action<bool> onFinished)
         {
             _onFinished = onFinished;
@@ -108,14 +107,31 @@ namespace Chang.Games
                 await _downloader.PreloadLabelsAsync(new[] { definition.EntryAddress }, loading.SetPercents, ct);
 
                 AsyncOperationHandle<GameObject> handle = Addressables.InstantiateAsync(definition.EntryAddress, _root.Rect);
-                _instance = await handle.ToUniTask(cancellationToken: ct);
+
+                try
+                {
+                    await handle.ToUniTask(cancellationToken: ct);
+                }
+                catch
+                {
+                    ReleaseHandle(handle);
+                    throw;
+                }
 
                 if (handle.Status != AsyncOperationStatus.Succeeded)
                 {
+                    ReleaseHandle(handle);
                     throw new Exception($"Failed to instantiate {definition.EntryAddress}", handle.OperationException);
                 }
 
+                _instance = handle.Result;
                 _minigame = _instance.GetComponentInChildren<IMinigame>();
+
+                if (_minigame == null)
+                {
+                    throw new Exception($"{definition.EntryAddress} has no IMinigame");
+                }
+
                 _host.Begin(definition);
                 _host.ExitRequested += OnExitRequested;
                 _host.SignInRequested += OnSignInRequested;
@@ -135,6 +151,23 @@ namespace Chang.Games
                 _popupManager.DisposePopup(loading);
                 Stop();
                 ShowLoadFailed();
+            }
+        }
+
+        private static void ReleaseHandle(AsyncOperationHandle<GameObject> handle)
+        {
+            if (!handle.IsValid())
+            {
+                return;
+            }
+
+            if (handle.IsDone && handle.Result != null)
+            {
+                Addressables.ReleaseInstance(handle.Result);
+            }
+            else
+            {
+                Addressables.Release(handle);
             }
         }
 

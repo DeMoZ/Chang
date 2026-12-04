@@ -122,7 +122,6 @@ namespace Chang.Services
         }
 
         /// <param name="section">null for all sentences</param>
-        /// <param name="minWords">0 for any sentence, otherwise only sentences with at least that many words</param>
         public List<RepetitionCandidate> GetSentencesRepetition(SentencesSection section = null, int minWords = 0)
         {
             return Pick(GetSentencesCandidates(section, minWords), _config.LessonAmount);

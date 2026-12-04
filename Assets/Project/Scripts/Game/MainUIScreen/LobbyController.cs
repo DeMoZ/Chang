@@ -33,6 +33,7 @@ namespace Chang
         /// should return to this tab after play any other game state
         /// </summary>
         private MainTabType _currentTabType = MainTabType.Vocabulary;
+        private bool _openGuestSignIn;
 
         [Inject]
         public LobbyController(
@@ -82,9 +83,10 @@ namespace Chang
             _profileController.Init();
         }
 
-        public void ReturnToTab(MainTabType tabType)
+        public void ReturnToTab(MainTabType tabType, bool openGuestSignIn = false)
         {
             _currentTabType = tabType;
+            _openGuestSignIn = openGuestSignIn;
         }
 
         public void Enter()
@@ -94,6 +96,12 @@ namespace Chang
             _view.ShowTab(_currentTabType);
 
             OnToggleSelected(true, _currentTabType);
+
+            if (_openGuestSignIn)
+            {
+                _openGuestSignIn = false;
+                _mainScreenBus.OnLogOutClicked?.Invoke();
+            }
         }
 
         public void Exit()

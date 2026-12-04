@@ -32,7 +32,7 @@ namespace Chang.FSM
         {
             if (toSignIn)
             {
-                _lobbyController.ReturnToTab(MainTabType.Profile);
+                _lobbyController.ReturnToTab(MainTabType.Profile, true);
             }
 
             OnStateResult.Invoke(StateType.Lobby);

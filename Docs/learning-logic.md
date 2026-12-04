@@ -59,7 +59,7 @@ Sentence preparation: `SentenceQuestionPreparer.Prepare` (`Scripts/Services/`), 
 | Field | Effect when set |
 |---|---|
 | `HiddenWordsCount` | Hide exactly that many words, the ones with the lowest `DisplayIndex` (ties by position), instead of the mark rule; the mix is not padded from the mark |
-| `ExtraMixWordsCount` | Add that many wrong words to the mix: played words of the sentence words' sections first, then other played words; never a word of the sentence or a word spelled like one |
+| `ExtraMixWordsCount` | Only together with `HiddenWordsCount` > 0: add that many wrong words to the mix: played words of the sentence words' sections first, then other played words; never a word of the sentence or a word spelled like one |
 
 ## Lesson flow
 

@@ -100,9 +100,9 @@ Cloud Save with `ProfileData` and follows the account to every device.
 `EntitlementService` (`IEntitlements`) works over `ProfileData.Entitlements`; the product list and the dev price text are in
 `Assets/Project/Resources/GamesHostConfig.asset`. The price text always comes from the `IPurchaseProvider`.
 
-- **Sign-in before buying.** A guest (no username and no external identity, `PlayerAccountState.IsGuest`) gets `NeedsSignIn = true` in
+- **Sign-in before buying.** A guest (no username and no external identity, `PlayerContext.IsGuest`) gets `NeedsSignIn = true` in
   `GetProduct`, and `Purchase` returns `PurchaseResult.NeedsSignIn` without calling the provider. The game then calls
-  `IGameHost.RequestSignIn()`: the host saves, leaves the game and opens the guest upgrade card on the Profile tab (see
+  `IGameHost.RequestSignIn()`: the host saves, leaves the game, selects the Profile tab and opens the same account view as Profile → Log out, which shows the guest upgrade card for a guest (see
   [Guest upgrade](#guest-upgrade-keep-the-guest-progress)); the guest data is kept or merged by the rules above.
 - **Dev unlock only.** In the Editor and in development builds (`UNITY_EDITOR || DEVELOPMENT_BUILD`) `DevPurchaseProvider` grants the
   product at once with `Source = "dev"` and shows the config price text (`175 THB`, the intended web price). In release builds

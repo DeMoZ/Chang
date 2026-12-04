@@ -40,10 +40,10 @@ namespace Chang.Services
             HashSet<int> hiddenPositions = forced
                 ? PresetRules.SelectHiddenIndices(sSelectWords.Sentence.SentenceWords.Select(word => word.DisplayIndex).ToList(), sSelectWords.HiddenWordsCount).ToHashSet()
                 : null;
-            // words with display index within the sentence mark are hidden and go to the mix
             for (int i = 0; i < sSelectWords.Sentence.SentenceWords.Count; i++)
             {
                 SentenceWord sWord = sSelectWords.Sentence.SentenceWords[i];
+                // words with display index within the sentence mark are hidden and go to the mix
                 if (forced ? hiddenPositions.Contains(i) : sWord.DisplayIndex <= sentenceMark)
                 {
                     sSelectWords.DisplayWordsKeys.Add(EmptyWordKey);
@@ -161,7 +161,7 @@ namespace Chang.Services
                 if (!_gameBus.Words.ContainsKey(sentenceWord.WordKey))
                 {
                     throw new Exception(
-                        $"Sentence {sentence.SentenceKey} has word {sentenceWord.WordKey}, but the word is not in the _gameBus.Words");
+                        $"Sentence {sentence.SentenceKey} has word {sentenceWord.WordKey}, but the word is not in the Bus.Words");
                 }
 
                 if (sentenceWord.Modifiers == Modifier.None)

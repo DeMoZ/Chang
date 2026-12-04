@@ -27,7 +27,7 @@ namespace Chang.Games
                 }
 
                 PlayerInfo info = auth.PlayerInfo;
-                return info == null || (string.IsNullOrEmpty(info.Username) && (info.Identities == null || info.Identities.Count == 0));
+                return info != null && string.IsNullOrEmpty(info.Username) && (info.Identities == null || info.Identities.Count == 0);
             }
         }
 

@@ -27,6 +27,10 @@ namespace Chang.Games
 
         public void Dispose()
         {
+            foreach (GameLocalization localization in _localizations.Values)
+            {
+                localization.Dispose();
+            }
         }
 
         public void Init(Action<string> onGameClicked)

@@ -21,9 +21,6 @@ namespace Chang.Games
     [CreateAssetMenu(fileName = "GamesHostConfig", menuName = "Chang/Games Host Config")]
     public class GamesHostConfig : ScriptableObject
     {
-        /// <summary>
-        /// Assets/Project/Resources/GamesHostConfig.asset
-        /// </summary>
         public const string ResourcePath = "GamesHostConfig";
 
         [Min(0)] public float CorrectFeedbackSeconds = 0.5f;

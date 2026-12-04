@@ -5,19 +5,27 @@ using UnityEngine;
 
 namespace Chang.Games
 {
-    public class GameLocalization : IGameLocalization
+    public class GameLocalization : IGameLocalization, IDisposable
     {
         private readonly LocalizationTable _table;
 
         public GameLocalization(TextAsset csv)
         {
             _table = LocalizationTable.Parse(csv != null ? csv.text : null);
+            LocalizationManager.OnLocalizationChanged += OnLocalizationChanged;
         }
 
-        public event Action Changed
+        public event Action Changed;
+
+        public void Dispose()
         {
-            add => LocalizationManager.OnLocalizationChanged += value;
-            remove => LocalizationManager.OnLocalizationChanged -= value;
+            LocalizationManager.OnLocalizationChanged -= OnLocalizationChanged;
+            Changed = null;
+        }
+
+        private void OnLocalizationChanged()
+        {
+            Changed?.Invoke();
         }
 
         public string Get(string key, string fallback)

@@ -30,6 +30,7 @@ namespace Chang
         [SerializeField] private SentenceSelectWordView sentenceSelectWordScreen;
 
         [Space, SerializeField] private AudioSource pagesAudioSource;
+        [SerializeField] private AudioSource gamesAudioSource;
 
         public override void InstallBindings()
         {
@@ -47,7 +48,7 @@ namespace Chang
             Container.Bind<IPurchaseProvider>().To<UnavailablePurchaseProvider>().AsSingle();
 #endif
             Container.BindInterfacesAndSelfTo<PlayerContext>().AsSingle();
-            Container.BindInterfacesAndSelfTo<GameAudio>().AsSingle();
+            Container.BindInterfacesAndSelfTo<GameAudio>().AsSingle().WithArguments(gamesAudioSource);
             Container.BindInterfacesAndSelfTo<GameTheme>().AsSingle();
             Container.BindInterfacesAndSelfTo<EntitlementService>().AsSingle();
             Container.BindInterfacesAndSelfTo<QuestionService>().AsSingle();

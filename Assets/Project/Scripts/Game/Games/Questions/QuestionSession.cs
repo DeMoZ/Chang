@@ -416,7 +416,7 @@ namespace Chang.Games
 
         private async UniTaskVoid ShowNextAfterCorrectAsync(CancellationToken ct)
         {
-            UniTask delay = UniTask.Delay(TimeSpan.FromSeconds(_correctFeedbackSeconds), cancellationToken: ct);
+            UniTask delay = UniTask.Delay(TimeSpan.FromSeconds(_correctFeedbackSeconds), DelayType.UnscaledDeltaTime, cancellationToken: ct);
             Prepared next = await TakeNextAsync();
 
             try

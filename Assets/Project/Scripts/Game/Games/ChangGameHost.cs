@@ -47,6 +47,7 @@ namespace Chang.Games
         public void End()
         {
             _saveService = null;
+            _localization?.Dispose();
             _localization = null;
         }
 
