@@ -39,7 +39,7 @@ namespace Chang.FSM
 
         public void Init()
         {
-            _lobbyController.Init(OnExitState);
+            _lobbyController.Init(OnExitState, OnMinigame);
         }
 
         public override void Enter()
@@ -174,6 +174,12 @@ namespace Chang.FSM
         {
             _lobbyController.Exit();
             _cts?.Cancel();
+        }
+
+        private void OnMinigame(string gameId)
+        {
+            Bus.MinigameId = gameId;
+            OnStateResult.Invoke(StateType.Minigame);
         }
 
         private void OnExitState()

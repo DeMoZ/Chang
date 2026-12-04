@@ -283,23 +283,12 @@ namespace Chang.FSM
         {
             string compare = string.Join("", _questionData.CompareSequence.Select(pData => pData.Word.LearnWord));
             string display = string.Join("", _questionData.DisplaySequence.Select(pData => pData.Word.LearnWord));
-            bool isCorrect = string.Equals(compare, display);
             bool isHintUsed = Bus.OnHintUsed.Value;
-
-            List<WordResult> inCorrectWords = new();
-
-            for (int i = 0; i < _questionData.DisplaySequence.Count && i < _questionData.CompareSequence.Count; i++)
-            {
-                Word compareWord = _questionData.CompareSequence[i].Word;
-                Word displayWord = _questionData.DisplaySequence[i].Word;
-
-                // compare by spelling, a different word with the same spelling is not a mistake
-                if (!string.Equals(compareWord.LearnWord, displayWord.LearnWord))
-                {
-                    inCorrectWords.Add(new WordResult(compareWord, false, isHintUsed));
-                    inCorrectWords.Add(new WordResult(displayWord, false, isHintUsed));
-                }
-            }
+            bool isCorrect = SentenceAnswerChecker.Check(
+                _questionData.CompareSequence.Select(pData => pData.Word).ToList(),
+                _questionData.DisplaySequence.Select(pData => pData.Word).ToList(),
+                out List<WordResult> inCorrectWords,
+                isHintUsed);
 
             object[] info = { compare, isHintUsed, inCorrectWords };
 

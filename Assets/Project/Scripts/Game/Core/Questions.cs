@@ -54,6 +54,9 @@ namespace Chang.Core
         public List<string> DisplayWordsKeys { get; set; }
         public List<string> MixWordsKeys { get; set; }
 
+        public int HiddenWordsCount { get; set; }
+        public int ExtraMixWordsCount { get; set; }
+
         // sentence words the player has to pick from the mix (compare words under the display placeholders),
         // extra mix words are not included
         public IEnumerable<string> SelectWordsKeys => CompareWordsKeys

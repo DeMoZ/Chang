@@ -52,7 +52,14 @@ A sentence is made of `SentenceWord` items. Each word has a `DisplayIndex` and `
   - `Gender` (G): polite particles and pronouns are chosen by the gender in the profile.
   - `MixFiller` (M): the section's words are added as distractors.
 
-Sentence preparation: `PagesState.InitSentenceQuest`.
+Sentence preparation: `SentenceQuestionPreparer.Prepare` (`Scripts/Services/`), called by `PagesState` for every sentence question. The answer check is `SentenceAnswerChecker.Check` (`Game/Core/`), called by `SentenceSelectWordState`. Both are shared with the minigame question panel.
+
+`SentenceSelectWords` has two optional fields; `0` (the default) means the lesson rules above:
+
+| Field | Effect when set |
+|---|---|
+| `HiddenWordsCount` | Hide exactly that many words, the ones with the lowest `DisplayIndex` (ties by position), instead of the mark rule; the mix is not padded from the mark |
+| `ExtraMixWordsCount` | Only together with `HiddenWordsCount` > 0: add that many wrong words to the mix: played words of the sentence words' sections first, then other played words; never a word of the sentence or a word spelled like one |
 
 ## Lesson flow
 
@@ -101,6 +108,16 @@ Entry points:
 - the per-section repeat button and the general repeat button in the books.
 
 The Repetition tab shows the 30 most recently played items.
+
+## Minigame questions
+
+The Games tab can ask the player a question from the played content (`Docs/games.md`). These answers follow the lesson rules:
+
+- A game answer is logged like a lesson answer **without a hint**: the same marks, the same `ProfileService` calls, then `SaveProgressAsync`.
+- A game question has **no demonstration page**, even for a word with no log.
+- The game's preset **overrides the mark-based presentation** (question direction, phonetics, the number of hidden sentence words, the mix size); the marks themselves still change as usual.
+- Sentence questions use `SentenceQuestionPreparer` with `HiddenWordsCount` / `ExtraMixWordsCount` and the check uses `SentenceAnswerChecker`.
+- `RepetitionService.HasPlayedWords()`, `HasPlayedSentences(minWords)` and the optional `minWords` of `GetSentencesRepetition` tell whether a preset has content (a sentence with at least `minWords` words).
 
 ## Section sorting (the "S" button)
 

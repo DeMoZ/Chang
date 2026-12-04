@@ -1,4 +1,5 @@
 using Chang.FSM;
+using Chang.Games;
 using UnityEngine;
 using Zenject;
 using Chang.UI;
@@ -29,6 +30,7 @@ namespace Chang
         [SerializeField] private SentenceSelectWordView sentenceSelectWordScreen;
 
         [Space, SerializeField] private AudioSource pagesAudioSource;
+        [SerializeField] private AudioSource gamesAudioSource;
 
         public override void InstallBindings()
         {
@@ -38,8 +40,24 @@ namespace Chang
             Container.BindInterfacesAndSelfTo<GameFSM>().AsSingle();
             Container.BindInterfacesAndSelfTo<GameBus>().AsSingle();
             Container.Bind<RepetitionConfig>().FromScriptableObjectResource(RepetitionConfig.ResourcePath).AsSingle();
+            Container.Bind<GamesHostConfig>().FromScriptableObjectResource(GamesHostConfig.ResourcePath).AsSingle();
+            Container.Bind<GamesCatalog>().FromScriptableObjectResource(GamesCatalog.ResourcePath).AsSingle();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Container.Bind<IPurchaseProvider>().To<DevPurchaseProvider>().AsSingle();
+#else
+            Container.Bind<IPurchaseProvider>().To<UnavailablePurchaseProvider>().AsSingle();
+#endif
+            Container.BindInterfacesAndSelfTo<PlayerContext>().AsSingle();
+            Container.BindInterfacesAndSelfTo<GameAudio>().AsSingle().WithArguments(gamesAudioSource);
+            Container.BindInterfacesAndSelfTo<GameTheme>().AsSingle();
+            Container.BindInterfacesAndSelfTo<EntitlementService>().AsSingle();
+            Container.BindInterfacesAndSelfTo<QuestionService>().AsSingle();
+            Container.BindInterfacesAndSelfTo<ChangGameHost>().AsSingle();
+            Container.BindInterfacesAndSelfTo<MinigameHostController>().AsSingle();
             Container.BindInterfacesAndSelfTo<RepetitionService>().AsSingle();
             Container.BindInterfacesAndSelfTo<RepetitionLessonBuilder>().AsSingle();
+            Container.BindInterfacesAndSelfTo<SentenceQuestionPreparer>().AsSingle();
+            Container.BindInterfacesAndSelfTo<QuestionPresetBuilder>().AsSingle();
             Container.BindInterfacesAndSelfTo<SectionSortService>().AsSingle();
             Container.BindInterfacesAndSelfTo<WordPathHelper>().AsSingle();
             Container.BindInterfacesAndSelfTo<ScreenManager>().AsSingle();
@@ -81,6 +99,7 @@ namespace Chang
             Container.BindInterfacesAndSelfTo<SelectWordController>().AsSingle();
             Container.BindInterfacesAndSelfTo<SentenceSelectWordController>().AsSingle();
             Container.BindInterfacesAndSelfTo<ProfileController>().AsSingle();
+            Container.BindInterfacesAndSelfTo<GamesController>().AsSingle();
             Container.BindInterfacesAndSelfTo<MascotEditorController>().AsSingle();
             Container.BindInterfacesAndSelfTo<PagesSoundController>().AsSingle();
 

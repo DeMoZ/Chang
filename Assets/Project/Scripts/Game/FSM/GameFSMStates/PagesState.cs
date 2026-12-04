@@ -16,8 +16,6 @@ namespace Chang.FSM
 {
     public class PagesState : ResultStateBase<StateType, GameBus>, IDisposable
     {
-        private const string EmptyWordKey = "";
-
         public override StateType Type => StateType.PlayPages;
 
         [Inject] private readonly GameOverlayController _gameOverlayController;
@@ -27,6 +25,7 @@ namespace Chang.FSM
         [Inject] private readonly WordPathHelper _wordPathHelper;
         [Inject] private readonly DiContainer _diContainer;
         [Inject] private readonly PopupManager _popupManager;
+        [Inject] private readonly SentenceQuestionPreparer _sentenceQuestionPreparer;
 
         private PagesBus _pagesBus;
         private PagesFSM _pagesFsm;
@@ -125,7 +124,7 @@ namespace Chang.FSM
             {
                 foreach (IQuestion sQuest in sQuests)
                 {
-                    InitSentenceQuest(sQuest);
+                    _sentenceQuestionPreparer.Prepare((SentenceSelectWords)sQuest);
                 }
             }
 
@@ -135,179 +134,6 @@ namespace Chang.FSM
             // sentence words are shown and played as separate words, so preload them together with the words quests
             List<Word> words = wWKeys.Union(sWordKeys).Select(key => Bus.Words[key]).ToList();
             await _pagesContentProvider.PreloadWordsContentAsync(words, _profileService.ProfileData.NativeLanguage, progress, ct);
-        }
-
-        private void InitSentenceQuest(IQuestion sQuest)
-        {
-            if (sQuest is SentenceSelectWords sSelectWords)
-            {
-                if (!Bus.Sentences.TryGetValue(sSelectWords.Key, out Sentence sentence))
-                {
-                    throw new Exception($"Sentence with key {sSelectWords.Key} not found in Bus.Sentences");
-                }
-
-                sSelectWords.Sentence = InitSentence(sentence);
-                sSelectWords.CompareWordsKeys = sSelectWords.Sentence.SentenceWords.Select(word => word.WordKey).ToList();
-                float sentenceMark = _profileService.GetSentencesMark(sentence.SentenceKey);
-
-                sSelectWords.DisplayWordsKeys = new List<string>();
-                sSelectWords.MixWordsKeys = new List<string>();
-                // words with display index within the sentence mark are hidden and go to the mix
-                foreach (SentenceWord sWord in sSelectWords.Sentence.SentenceWords)
-                {
-                    if (sWord.DisplayIndex <= sentenceMark)
-                    {
-                        sSelectWords.DisplayWordsKeys.Add(EmptyWordKey);
-                        sSelectWords.MixWordsKeys.Add(sWord.WordKey);
-                    }
-                    else
-                    {
-                        sSelectWords.DisplayWordsKeys.Add(sWord.WordKey);
-                    }
-                }
-
-                AddAlternativeMixWords(sSelectWords, sentenceMark);
-
-                sSelectWords.SetTranslation(sSelectWords.Sentence.GetTranslation(Bus.Words));
-            }
-        }
-
-        /// <summary>
-        /// fills the mix with not repeated alternative words, so the mix words amount is not less than the sentence mark
-        /// </summary>
-        private void AddAlternativeMixWords(SentenceSelectWords sSelectWords, float sentenceMark)
-        {
-            if (sentenceMark < ProjectConstants.SENTENCE_MIX_WORDS_FILL_MIN_MARK)
-            {
-                return;
-            }
-
-            int missingAmount = UnityEngine.Mathf.CeilToInt(sentenceMark) - sSelectWords.MixWordsKeys.Count;
-            if (missingAmount <= 0)
-            {
-                return;
-            }
-
-            HashSet<string> usedKeys = new(sSelectWords.CompareWordsKeys.Concat(sSelectWords.MixWordsKeys));
-            List<string> alternativeKeys = sSelectWords.Sentence.SentenceWords
-                .Where(w => (w.Modifiers & (Modifier.Replaceable | Modifier.MixFiller)) != 0)
-                .SelectMany(w => GetSectionWordKeys(Bus.Words[w.WordKey]))
-                .Where(key => !usedKeys.Contains(key) && Bus.Words.ContainsKey(key))
-                .Distinct()
-                .ToList();
-
-            alternativeKeys.Shuffle();
-            sSelectWords.MixWordsKeys.AddRange(alternativeKeys.Take(missingAmount));
-        }
-
-        private List<string> GetSectionWordKeys(Word word)
-        {
-            string section = ElementsPaths.VocabularySectionKey(_profileService.ProfileData.LearnLanguage, word.Section);
-            List<Lesson> sectionLessons = Bus.VocabularySections[section].Lessons;
-            return Enumerable.ToHashSet(sectionLessons.SelectMany(lesson => lesson.Keys)).ToList();
-        }
-
-        private Sentence InitSentence(Sentence sentence)
-        {
-            Sentence result = new(sentence);
-
-            foreach (SentenceWord sentenceWord in result.SentenceWords)
-            {
-                Debug.Log(
-                    $"Sentence {sentence.SentenceKey} has word {sentenceWord.WordKey} with modifiers {sentenceWord.Modifiers}");
-
-                if (!Bus.Words.ContainsKey(sentenceWord.WordKey))
-                {
-                    throw new Exception(
-                        $"Sentence {sentence.SentenceKey} has word {sentenceWord.WordKey}, but the word is not in the Bus.Words");
-                }
-
-                if (sentenceWord.Modifiers == Modifier.None)
-                {
-                    continue;
-                }
-
-                if (sentenceWord.Modifiers.HasFlag(Modifier.Replaceable))
-                {
-                    SetReplaceableWord(sentenceWord);
-                }
-
-                if (sentenceWord.Modifiers.HasFlag(Modifier.Gender))
-                {
-                    SetGenderWord(sentenceWord);
-                }
-            }
-
-            return result;
-
-            void SetReplaceableWord(SentenceWord sentenceWord)
-            {
-                Debug.Log($"Sentence {sentence.SentenceKey} has word {sentenceWord.WordKey} with Replaceable modifier");
-                List<string> wordKeys = GetSectionWordKeys(Bus.Words[sentenceWord.WordKey]);
-                string randomWordKey = wordKeys[UnityEngine.Random.Range(0, wordKeys.Count)];
-                sentenceWord.WordKey = randomWordKey;
-            }
-
-            void SetGenderWord(SentenceWord sentenceWord)
-            {
-                if (_profileService.LearnLanguage != Languages.Thai)
-                {
-                    Debug.LogError(
-                        $"Sentence {sentence.SentenceKey} has word {sentenceWord.WordKey} with Gender modifier, but the language is not Thai");
-                    return;
-                }
-
-                Debug.Log($"Sentence {sentence.SentenceKey} has word {sentenceWord.WordKey} with Gender modifier");
-
-                /*  phom chan ka krap
-                    Thai/Vocabulary/Gender/_Polite male_
-                    Thai/Vocabulary/Gender/_Polite female_
-                    Thai/Vocabulary/Gender/_Man I_
-                    Thai/Vocabulary/Gender/_Woman I_
-                 */
-                switch (_profileService.ProfileData.Gender)
-                {
-                    case GenderType.No:
-                    case GenderType.Female:
-                        switch (sentenceWord.WordKey)
-                        {
-                            case "Thai/Vocabulary/Gender/_Polite male_":
-                            case "Thai/Vocabulary/Gender/_Polite female_":
-                                sentenceWord.WordKey = "Thai/Vocabulary/Gender/_Polite female_";
-                                break;
-                            case "Thai/Vocabulary/Gender/_Man I_":
-                            case "Thai/Vocabulary/Gender/_Woman I_":
-                                sentenceWord.WordKey = "Thai/Vocabulary/Gender/_Woman I_";
-                                break;
-                            default:
-                                Debug.LogError(
-                                    $"Sentence {sentence.SentenceKey} has word {sentenceWord.WordKey} with Gender modifier");
-                                break;
-                        }
-
-                        break;
-                    case GenderType.Male:
-                        switch (sentenceWord.WordKey)
-                        {
-                            case "Thai/Vocabulary/Gender/_Polite male_":
-                            case "Thai/Vocabulary/Gender/_Polite female_":
-                                sentenceWord.WordKey = "Thai/Vocabulary/Gender/_Polite male_";
-                                break;
-                            case "Thai/Vocabulary/Gender/_Man I_":
-                            case "Thai/Vocabulary/Gender/_Woman I_":
-                                sentenceWord.WordKey = "Thai/Vocabulary/Gender/_Man I_";
-                                break;
-                            default:
-                                Debug.LogError(
-                                    $"Sentence {sentence.SentenceKey} has word {sentenceWord.WordKey} with Gender modifier");
-                                break;
-                        }
-
-                        break;
-                    default:
-                        throw new ArgumentOutOfRangeException();
-                }
-            }
         }
 
         private bool IsWordQuest(ChangTypes argType)

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Chang.Games;
+using KruChaang.Games;
 
 namespace Chang.Profile
 {
@@ -53,6 +55,10 @@ namespace Chang.Profile
             {
                 account.Mascot = guest.Mascot ?? account.Mascot;
             }
+
+            account.Games ??= new Dictionary<string, GameSaveSlot>();
+            GameSlotMerge.MergeAll(account.Games, guest.Games);
+            account.Entitlements = EntitlementMerge.Union(account.Entitlements, guest.Entitlements);
 
             return account;
         }

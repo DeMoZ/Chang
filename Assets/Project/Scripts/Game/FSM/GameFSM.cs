@@ -20,9 +20,11 @@ namespace Chang.FSM
             
             var lobbyState = new LobbyState(_gameBus, OnStateResult);
             var pagesState = new PagesState(_gameBus, OnStateResult);
+            var minigameState = new MinigameState(_gameBus, OnStateResult);
 
             _diContainer.Inject(lobbyState);
             _diContainer.Inject(pagesState);
+            _diContainer.Inject(minigameState);
 
             lobbyState.Init();
 
@@ -30,6 +32,7 @@ namespace Chang.FSM
             {
                 { StateType.Lobby, lobbyState },
                 { StateType.PlayPages, pagesState },
+                { StateType.Minigame, minigameState },
             };
 
             _currentState.Subscribe(s => OnStateChanged(s.Type));

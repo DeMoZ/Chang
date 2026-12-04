@@ -5,5 +5,6 @@ namespace Chang.FSM
     {
         Lobby,
         PlayPages,
+        Minigame,
     }
 }

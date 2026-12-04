@@ -70,6 +70,7 @@ namespace Chang
         Sentences,
         Repetition,
         Profile,
+        Games,
     }
 
     /// <summary>
