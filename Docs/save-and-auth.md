@@ -44,6 +44,29 @@ In the Editor, the current PlayerPrefs data is shown in `Assets/Project/EditorCh
 
 On logout or a lost session, `Game` sends the player back to the Reboot scene.
 
+### Account deletion
+
+Profile → Log out → **Delete account** → confirm. Unity's `DeleteAccountAsync()` deletes only the Authentication account, not the
+Cloud Save data ([Unity docs: Delete accounts](https://docs.unity.com/en-us/authentication/delete-accounts), [Privacy and consent](https://docs.unity.com/en-us/authentication/privacy-and-consent/overview)),
+so the game removes the data itself, in this order:
+
+1. cloud: `LogInController.BeforeAccountDelete` → `ProfileService` → `UnityCloudDataProvider.EraseAllAsync`:
+   1. list every key of the player (`ListAllKeysAsync`);
+   2. overwrite each key with empty data, so that no content survives a failed delete: a fresh `ProfileData` for `ProfileData`, an empty
+      `ProgressData` for `{Language}_VocabularyProgressData` / `{Language}_SentencesProgressData`, an empty object for any other key;
+   3. try to delete the keys (`Player.DeleteAllAsync()`); a failure is only logged as a warning and the account is still deleted;
+2. the account: `AuthenticationService.Instance.DeleteAccountAsync()`;
+3. the local copy: `LogInController.AccountDeleted` → `PrefsDataProvider.Clear()` and `DeletePendingGuestData()`.
+
+If listing or overwriting fails (offline, service error), the error is shown and the account is not deleted; an overwrite sent in several
+parts (more than 20 keys) may already have emptied some keys. A player without keys skips the cloud step.
+
+Once the overwrite succeeded, `ProfileService.ResetPlayerData` resets the profile and progress in memory and clears the local copy at once.
+If the account deletion then fails, the error is shown, and when the account view is closed `AuthorizationService` reloads the game
+(`RequestAuthentication`: reboot, then the lobby load) and it shows the empty profile; nothing old is saved back.
+Only the current environment's Cloud Save data is erased. A guest's leftover anonymous account (after it switched to another account) can't be reached from the game;
+it is deleted on request in the Unity Dashboard (Player Management). The privacy policy's `#delete` section promises this behaviour.
+
 ## Guest upgrade (keep the guest progress)
 
 A guest (anonymous player: no username and no external identity) sees a card over the account card (Profile → Log out)
@@ -87,7 +110,8 @@ by id (`_providerBtns` on the login screen, `_guestProviderBtns` in the guest ca
 - Signed out: the button signs in; Unity Authentication creates a new player when nobody has the identity.
 - A signed-in guest: link, or switch and merge (see [Guest upgrade](#guest-upgrade-keep-the-guest-progress)).
 
-Apple (#127) and Telegram (#128) are added as more providers and buttons the same way.
+Apple (#127) and Telegram (#128) are added as more providers and buttons the same way. A new provider updates the privacy policy
+(data collected, processors, effective date) in the same change.
 
 ## Google
 
@@ -118,7 +142,8 @@ with Google sign-in shows it); there is no client secret anywhere. Empty: the Go
 1. **Google Cloud project** (console.cloud.google.com, one project for all environments): APIs & Services → **OAuth consent screen**
    (Google Auth Platform → Branding): app name KruChaang, support email, logo optional; authorized domain `kruchaang.win`;
    Audience: External; scopes: `openid`, `email`, `profile` only (no verification needed for them). Publish the app
-   (Audience → Publish app), otherwise only the test users can sign in.
+   (Audience → Publish app), otherwise only the test users can sign in. App home page `https://kruchaang.win/`,
+   Application privacy policy link `https://kruchaang.win/privacy/`.
 2. **Web client**: Clients → Create client → Web application, name `KruChaang Web`.
    - Authorized JavaScript origins: `https://kruchaang.win`, `https://www.kruchaang.win`, `https://staging.kruchaang.win`, `https://dev.kruchaang.win`
      (for a local test also `http://localhost:<port>`).
