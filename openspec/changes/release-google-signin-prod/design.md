@@ -67,6 +67,10 @@
    - Menu items: `unity command --project-path <wt> --detach menu --path "<menu path>"`, then `unity job wait <job-id>`; the menu paths are `Chang/Content/Build & Release to dev`, `Chang/Build/WebGL Release`, `Chang/Content/Promote dev to staging`, `Chang/Content/Promote staging to production (live)`. The content items are `async void`, so the job ends before the work does: the result is read from the console.
    - Console: `unity command --project-path <wt> clear_console` before a step, then `unity command --project-path <wt> console --tail 200` (follow with `--since <cursor> --since_session <session>`) until the step's final line (`… done` or an error); `--level error` for errors only.
    - If the Editor cannot open (a dialog, licence, import error) or a command fails for a reason the agent cannot fix, the agent stops and asks Roman. RAM is tight with two Editors open: close this Editor (`unity close <wt>`) after task 4.2.
+8. **Production waits for the #136 fix; rebuild without a new version** (Roman at task 4.1, 2026-12-05). Roman gave the production OK on condition that #136 (the Account card's X button does nothing) is fixed first; #135 may ship as is. The fix is a separate OpsX change on `DeMoZ/fix-account-card-close`, merged into `main` by Roman. This branch then merges `origin/main` (normal merge, no force), rebuilds the client, and repeats dev → staging before production (tasks.md → group 3b).
+   - Content: re-run Build & Release and re-promote dev → staging only if the merged fix (or anything else that came with `main`) changes Addressables content; otherwise dev/staging keep CCD release #36 / #2 and production gets #2 promoted from staging.
+   - Version stays `0.1.2`: no production player has 0.1.2 yet (production still serves 0.1.1, so production tabs are reloaded by the version check anyway), and the catalog name `catalog_0.1.2.json` stays valid for the unchanged content. Only dev/staging testers who still have the first 0.1.2 build open are not auto-reloaded; they reload by hand. The rebuild is told apart by its build date (first build 2026-12-05 15:46:58, the rebuild later), which every check compares.
+   - Alternative considered: 0.1.3 for the rebuild. Rejected: it would force a content re-release and re-promotion only to rename the catalog, for no player benefit.
 
 ## Risks / Trade-offs
 
@@ -77,7 +81,10 @@
 - [`ProjectSettings.asset` gets unrelated changes when Unity saves it] → the bump task checks the diff is exactly the `bundleVersion` line.
 - [Google sign-in on production fails with `redirect_uri_mismatch` / origin error] → compare with `Docs/save-and-auth.md` → Owner setup step 2; Roman fixes the client in Google Cloud; no rebuild is needed.
 - [Old open production tabs (no bump) keep the old page] → accepted when Roman chooses no bump; a reload fixes it.
-- [Known issues #135 (no error text on failed deletion) and #136 (account card X button) ship to production] → already known and accepted as separate issues; noted in the PR.
+- [Known issue #135 (no error text on a failed deletion) ships to production] → accepted by Roman at 4.1; noted in the PR. #136 is fixed before production (Decision 8).
+- [Merging `origin/main` brings more than the #136 fix] → task 3.6 lists the incoming commits; anything that changes content forces the content re-release of 3.8.
+- [Local files Unity rewrote (fonts, settings) get committed by mistake with the merge] → they are never staged; the merge is stopped and Roman asked if they block it.
+- [The first 0.1.2 build stays open in a dev/staging tab] → same version, no auto-reload; checks use a fresh profile or reload and compare the build date.
 
 ## Migration Plan
 
@@ -87,8 +94,8 @@
 
 ## Open Questions
 
-- Which Google account that is not on the consent screen's test user list Roman uses for task 4.6 (needed only at 4.6).
-- Whether the known issues #135 (no error text on a failed account deletion) and #136 (the account card's X button does not respond) may go to production with this build; asked again together with the production OK in task 4.1.
+- Resolved at 4.1 (2026-12-05): task 4.6 uses Roman's own Google account outside the test user list (its address is not written into the repo); #135 may ship; #136 must be fixed first (Decision 8).
+- Open: whether the #136 fix changes Addressables content — answered by the #136 session or its PR at task 3.5; it only decides whether 3.8 and 3.12 re-release and re-promote content.
 
 ## Docs
 
