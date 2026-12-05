@@ -25,6 +25,11 @@ namespace Chang.Editor.Build
         {
             ApplyPlayerSettings();
 
+            if (!DevGamesContent.Build((options & BuildOptions.Development) != 0))
+            {
+                return false;
+            }
+
             if (Directory.Exists(OutputPath))
             {
                 Directory.Delete(OutputPath, true);

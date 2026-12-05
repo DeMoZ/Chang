@@ -32,6 +32,11 @@ namespace Chang.Editor.Build
 
             EditorUserBuildSettings.buildAppBundle = false;
 
+            if (!DevGamesContent.Build((options & BuildOptions.Development) != 0))
+            {
+                return false;
+            }
+
             var buildOptions = new BuildPlayerOptions
             {
                 scenes = EditorBuildSettingsScene.GetActiveSceneList(EditorBuildSettings.scenes),
