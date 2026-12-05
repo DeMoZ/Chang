@@ -1,5 +1,6 @@
 using System.Linq;
 using Chang.GameBook;
+using Chang.Games;
 using Chang.Sentences;
 using Chang.UI;
 using Chang.UI.DesignSystem;
@@ -67,6 +68,7 @@ namespace Chang.Editor.DesignSystem
             so.FindProperty("bookSentencesScreen").objectReferenceValue = main.GetComponentInChildren<BookSentencesView>(true);
             so.FindProperty("repetitionScreen").objectReferenceValue = main.GetComponentInChildren<RepetitionView>(true);
             so.FindProperty("profileScreen").objectReferenceValue = main.GetComponentInChildren<ProfileView>(true);
+            so.FindProperty("gamesScreen").objectReferenceValue = main.GetComponentInChildren<GamesView>(true);
             so.FindProperty("mascotEditorScreen").objectReferenceValue = main.GetComponentInChildren<MascotEditorView>(true);
 
             // Lesson overlay.

@@ -10,7 +10,6 @@ namespace Chang.Games.Surfaces
         public const string Telegram = "telegram";
         public const string Android = "android";
         public const string Ios = "ios";
-        public const string Editor = "editor";
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")]
@@ -34,7 +33,16 @@ namespace Chang.Games.Surfaces
                 case RuntimePlatform.IPhonePlayer:
                     return Ios;
                 default:
-                    return Editor;
+#if UNITY_EDITOR
+                    switch (UnityEditor.EditorUserBuildSettings.activeBuildTarget)
+                    {
+                        case UnityEditor.BuildTarget.Android:
+                            return Android;
+                        case UnityEditor.BuildTarget.iOS:
+                            return Ios;
+                    }
+#endif
+                    return WebGL;
             }
         }
 

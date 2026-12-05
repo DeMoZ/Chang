@@ -1,4 +1,5 @@
 using Chang.FSM;
+using Chang.Games;
 using UnityEngine;
 using Zenject;
 using Chang.UI;
@@ -14,6 +15,7 @@ namespace Chang
         [SerializeField] private MainUiView mainUiScreen;
         [SerializeField] private RepetitionView repetitionScreen;
         [SerializeField] private ProfileView profileScreen;
+        [SerializeField] private GamesView gamesScreen;
         [SerializeField] private MascotEditorView mascotEditorScreen;
         [SerializeField] private BookVocabularyView bookVocabularyScreen;
         [SerializeField] private Sentences.BookSentencesView bookSentencesScreen;
@@ -38,6 +40,7 @@ namespace Chang
             Container.BindInterfacesAndSelfTo<GameFSM>().AsSingle();
             Container.BindInterfacesAndSelfTo<GameBus>().AsSingle();
             Container.Bind<RepetitionConfig>().FromScriptableObjectResource(RepetitionConfig.ResourcePath).AsSingle();
+            Container.BindInterfacesAndSelfTo<GamesCatalogClient>().AsSingle();
             Container.BindInterfacesAndSelfTo<RepetitionService>().AsSingle();
             Container.BindInterfacesAndSelfTo<RepetitionLessonBuilder>().AsSingle();
             Container.BindInterfacesAndSelfTo<SectionSortService>().AsSingle();
@@ -56,6 +59,7 @@ namespace Chang
             Container.BindInstance(pagesContainer).AsSingle();
             Container.BindInstance(playResultScreen).AsSingle();
             Container.BindInstance(profileScreen).AsSingle();
+            Container.BindInstance(gamesScreen).AsSingle();
             Container.BindInstance(mascotEditorScreen).AsSingle();
             
             Container.BindInstance(demonstrationScreen).AsSingle();
@@ -81,6 +85,7 @@ namespace Chang
             Container.BindInterfacesAndSelfTo<SelectWordController>().AsSingle();
             Container.BindInterfacesAndSelfTo<SentenceSelectWordController>().AsSingle();
             Container.BindInterfacesAndSelfTo<ProfileController>().AsSingle();
+            Container.BindInterfacesAndSelfTo<GamesController>().AsSingle();
             Container.BindInterfacesAndSelfTo<MascotEditorController>().AsSingle();
             Container.BindInterfacesAndSelfTo<PagesSoundController>().AsSingle();
 

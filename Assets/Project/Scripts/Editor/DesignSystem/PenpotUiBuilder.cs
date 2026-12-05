@@ -672,6 +672,11 @@ namespace Chang.Editor.DesignSystem
 
             Stretch(sg, -Vector2.one * expand, Vector2.one * expand);
             var img = SetupProcedural(sg, radius + Vector4.one * expand, width, 1f);
+            if (img == null)
+            {
+                return;
+            }
+
             ApplyColor(img, hex, opacity);
             img.raycastTarget = false;
         }

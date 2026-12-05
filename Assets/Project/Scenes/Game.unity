@@ -1590,6 +1590,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9625bdbafa7944cc28b91421b31d628e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Chang.MainUiView
+--- !u!114 &1574448197 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 9135439934294074617, guid: f6d38cc0021794da58cc25697151789e, type: 3}
+  m_PrefabInstance: {fileID: 965122997}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9464f37bca026442dbc75a4deedda887, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Chang.Games.GamesView
 --- !u!114 &965122999 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 7481073614864398380, guid: f6d38cc0021794da58cc25697151789e, type: 3}
@@ -2136,6 +2147,7 @@ MonoBehaviour:
   mainUiScreen: {fileID: 965122998}
   repetitionScreen: {fileID: 965123000}
   profileScreen: {fileID: 965122999}
+  gamesScreen: {fileID: 1574448197}
   mascotEditorScreen: {fileID: 744222089}
   bookVocabularyScreen: {fileID: 965123002}
   bookSentencesScreen: {fileID: 965123001}
