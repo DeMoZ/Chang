@@ -44,7 +44,7 @@ namespace Chang.FSM
             GameCatalogEntry entry = result.Games?.FirstOrDefault(game => game.Id == Bus.MinigameId);
             if (entry == null)
             {
-                Debug.LogWarning($"[{nameof(MinigameState)}] Game {Bus.MinigameId} is not in the catalog");
+                Debug.LogWarning($"[{nameof(MinigameState)}] [{nameof(EnterAsync)}] Game {Bus.MinigameId} is not in the catalog");
                 OnClosed(MainTabType.Games);
                 return;
             }

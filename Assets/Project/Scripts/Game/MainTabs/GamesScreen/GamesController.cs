@@ -113,7 +113,7 @@ namespace Chang.Games
             }
             catch (UnityWebRequestException)
             {
-                Debug.LogWarning($"[{nameof(GamesController)}] Icon of {entry.Id} failed: {request.error}");
+                Debug.LogWarning($"[{nameof(GamesController)}] [{nameof(LoadIconAsync)}] Icon of {entry.Id} failed: {request.error}");
                 _icons.Remove(entry.IconUrl);
                 return;
             }

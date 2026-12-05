@@ -1,3 +1,4 @@
+using System;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -49,7 +50,7 @@ namespace Chang.Games.Contracts
             {
                 return Payload.ToObject<T>();
             }
-            catch (JsonException)
+            catch (Exception e) when (e is JsonException or OverflowException or InvalidCastException)
             {
                 return null;
             }

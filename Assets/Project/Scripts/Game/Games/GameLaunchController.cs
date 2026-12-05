@@ -88,7 +88,7 @@ namespace Chang.Games
                 .SuppressCancellationThrow();
             if (!isCanceled && !_isLaunched && _surface != null)
             {
-                Debug.LogWarning($"[{nameof(GameLaunchController)}] Ready timeout");
+                Debug.LogWarning($"[{nameof(GameLaunchController)}] [{nameof(LaunchAsync)}] Ready timeout");
                 OnCrashed();
             }
         }
@@ -114,7 +114,7 @@ namespace Chang.Games
             }
             catch (Exception e)
             {
-                Debug.LogWarning($"[{nameof(GameLaunchController)}] Navigate failed: {e.GetType().Name}");
+                Debug.LogWarning($"[{nameof(GameLaunchController)}] [{nameof(NavigateAsync)}] Navigate failed: {e.GetType().Name}");
                 OnCrashed();
             }
         }
@@ -169,7 +169,7 @@ namespace Chang.Games
             }
             catch (Exception e)
             {
-                Debug.LogWarning($"[{nameof(GameLaunchController)}] Launch failed: {e.GetType().Name}");
+                Debug.LogWarning($"[{nameof(GameLaunchController)}] [{nameof(OnReady)}] Launch failed: {e.GetType().Name}");
                 OnCrashed();
             }
         }

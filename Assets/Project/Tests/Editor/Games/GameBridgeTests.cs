@@ -264,6 +264,7 @@ namespace Chang.Games.Contracts.Tests
             Assert.DoesNotThrow(() => _bridge.Receive("{\"v\":1,\"type\":\"ready\",\"payload\":{\"protocol\":\"one\"}}"));
             Assert.DoesNotThrow(() => _bridge.Receive("{\"v\":1,\"type\":\"exit\",\"payload\":{\"reason\":{\"a\":1}}}"));
             Assert.DoesNotThrow(() => _bridge.Receive("{\"v\":1,\"type\":\"exit\",\"payload\":[1,2]}"));
+            Assert.DoesNotThrow(() => _bridge.Receive("{\"v\":1,\"type\":\"ready\",\"payload\":{\"protocol\":99999999999999999999}}"));
 
             Assert.IsNotNull(ready);
             Assert.AreEqual(0, ready.Protocol);

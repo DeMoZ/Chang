@@ -27,6 +27,10 @@ Protocol 1 SHALL define: game → host `ready`, `auth.refresh`, `exit`, `purchas
 - **WHEN** the host sends `pause` (app in background, tab hidden)
 - **THEN** the game stops its time and sound until `resume`
 
+#### Scenario: Back from the host
+- **WHEN** the host sends `back` (the player pressed the system Back while the game is open)
+- **THEN** the game sends `exit` (or shows its own exit control), and the host closes the game itself when no `exit` comes within 2 seconds or Back is pressed again
+
 ### Requirement: Login is skipped with a host token
 A game opened with a host marker in its URL fragment SHALL show no login screen while it waits for the host's launch message (up to 5 seconds), and SHALL use the host's token when it comes. Only when no launch message comes, or the token is rejected, SHALL it show its own login.
 

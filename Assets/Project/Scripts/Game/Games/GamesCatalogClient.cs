@@ -55,7 +55,7 @@ namespace Chang.Games
                 if (!result.IsSuccess || result.Data?.Games == null)
                 {
                     BackendError error = result.Error ?? new BackendError { Code = "invalid-response", Message = "The catalog has no games list" };
-                    Debug.LogWarning($"[{nameof(GamesCatalogClient)}] {Path} failed: {error.Code}");
+                    Debug.LogWarning($"[{nameof(GamesCatalogClient)}] [{nameof(LoadAsync)}] {Path} failed: {error.Code}");
                     return new GamesCatalogResult { Games = _games, Error = error };
                 }
 

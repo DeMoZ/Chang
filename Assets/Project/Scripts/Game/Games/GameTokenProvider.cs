@@ -24,7 +24,7 @@ namespace Chang.Games
                 }
                 catch (Exception e)
                 {
-                    Debug.LogWarning($"[{nameof(GameTokenProvider)}] Session refresh failed: {e.GetType().Name}");
+                    Debug.LogWarning($"[{nameof(GameTokenProvider)}] [{nameof(GetFreshTokenAsync)}] Session refresh failed: {e.GetType().Name}");
                 }
 
                 return auth.AccessToken;
@@ -56,7 +56,7 @@ namespace Chang.Games
                 }
                 catch (Exception e)
                 {
-                    Debug.LogWarning($"[{nameof(GameTokenProvider)}] Player info failed: {e.GetType().Name}");
+                    Debug.LogWarning($"[{nameof(GameTokenProvider)}] [{nameof(IsGuestAsync)}] Player info failed: {e.GetType().Name}");
                     return false;
                 }
             }
