@@ -55,7 +55,7 @@ Issue: https://github.com/DeMoZ/Chang/issues/132 (minigames). Related: #125–#1
 ## Impact
 
 - **Chang code:** new `Assets/Project/Scripts/Game/Games/` (catalog client, launch, bridge, surfaces), `Game/MainTabs/GamesScreen/` (from the `army-quiz-ui` branch, adapted), `Game/FSM/GameFSMStates/MinigameState.cs`, `Plugins/WebGL/ChangGameFrame.jslib`, `Services/SaveLoad/BackendDataProvider.cs`, Editor content export; changed `ProfileService`, `UnityCloudDataProvider` (removed), `ProjectInstaller`, `GameInstaller`, `MainTabType`, `MainUiView`, `LobbyController`, `LobbyState`, `GameFSM`, `AppEnvironment` (backend and content URLs), the account deletion path, EditMode tests for the learning vectors.
-- **New dependency:** UniWebView 6 (paid Asset Store plugin, one seat) for Android/iOS, kept in a private submodule because Chang is a public repo.
+- **New plugin, no paid dependency:** Chang's own small Android WebView plugin `Plugins/Android/ChangGameWebView.androidlib` (Java, AndroidX WebKit message bridge), like the existing `ChangGoogleSignIn.androidlib`; an iOS WKWebView counterpart comes with the iOS release.
 - **Services:** a VM for the backend (Docker, PostgreSQL, Caddy), Cloudflare R2 for content files, Cloudflare Pages projects per game, DNS records `api`, `dev-api`, `content`, `mytharmy`, `dev-mytharmy`; Google OAuth client "KruChaang Web" gets the game origins; Unity Cloud Save is no longer written.
 - **Penpot:** the five-tab `TabBar` and the Games screen and card (already drawn for PR #139).
 - **Localization:** `Games.*` and `Lobby.Tab.Games` rows for the `Lobby` sheet (listed in tasks.md, not edited in CSVs).

@@ -19,7 +19,7 @@ See proposal.md for the why. What exists and shapes the approach:
 - **Content:** Google Sheets → ScriptableObject configs (`Resources_Bundled/BookConfigs/Thai/*.asset`) → Addressables → Unity CCD, promoted dev → staging → production (`Docs/content-pipeline.md`). Pictures and sounds are Addressables with their path as address.
 - **Previous plan:** branch `army-quiz-minigame` (not merged) has the games host (PR #133 merged into it) and the UI (PR #139, closed unmerged). `DeMoZ/ChangGamesSdk` (v0 contract, archived change `games-sdk-v0`) and `DeMoZ/MythArmy` (Unity project, change `myth-army-mvp`, 42 of 45 tasks done: ECS battle, art, Penpot screens, balance, localization) exist and are public.
 - **Ops reference:** 101online (`~/Git/101online/docs/OPERATIONS.md`): Docker Compose on an Oracle Always Free ARM VM, Caddy, GitHub Actions CI, automatic deploy to dev, **Promote to production** reusing the dev image by digest, dev behind Cloudflare Access, daily backups to R2, no secrets in docs.
-- **Chang is a public repo:** paid Asset Store code cannot be committed to it.
+- **Chang is a public repo** and already has its own small native plugin (`Plugins/Android/ChangGoogleSignIn.androidlib`, a Java bridge with Gradle dependencies, chosen over an archived third-party plugin). The owner does not want paid plugins.
 
 ## Goals / Non-Goals
 
@@ -140,13 +140,23 @@ Schemas live in `KruChaangPlatform/contracts/` (`catalog.schema.json`, `protocol
 |---|---|---|
 | WebGL, Telegram | `ChangGameFrame.jslib`: a fixed full-viewport `<iframe allow="autoplay; fullscreen" referrerpolicy="no-referrer">` over the canvas; `postMessage` with the exact game origin; incoming checked by `event.origin` and `event.source`; messages to C# via `SendMessage` | `window.parent.postMessage(msg, hostOrigin)`; host origins allowlisted in the game build (`kruchaang.win`, `www.`, `staging.`, `dev.`) |
 | WebGL navigate | `NavigateGameSurface`: save, then `location.assign(url#…)`; the return URL opens Chang with `#games` (auto-start, Games tab) | fragment in, `location.assign(return)` out |
-| Android (iOS later) | UniWebView full screen; JS → C# via `window.uniwebview` Channel Messaging, C# → JS via `EvaluateJavaScript` of a dispatch function; Back button → `exit` offered to the game first | detects `window.uniwebview`, otherwise `postMessage` |
-| Editor (macOS) | UniWebView (supports the macOS Editor) for development | same as Android |
+| Android (iOS later) | `ChangGameWebView.androidlib`: a full-screen `android.webkit.WebView` over the Unity view; game → host through the AndroidX WebKit message listener (JS object `changHost` injected only into the game's origin), host → game through the listener's reply proxy; Back → `exit` offered to the game first | detects `window.changHost`, otherwise `window.parent.postMessage`; listens on `changHost.onmessage` or `message` events |
+| Editor | no surface: tapping a card shows a popup that games open in WebGL and Android builds; the bridge is covered by EditMode tests and the local WebGL build | — |
 
 Telegram is the WebGL build inside Telegram's WebView; Chang detects it by `tgWebAppData`/`tgWebAppPlatform` in the URL fragment to report `platform: telegram`. Chang loads no Telegram SDK in this change, so the game's own exit control (protocol requirement) is the way back.
 
 - **Navigate mode and token expiry:** with no host to refresh the 1-hour token, the game saves and returns to Chang with `#game=<id>` when its token has under 5 minutes left; Chang reopens the game with a new token. Passing the long-lived Unity session token instead was rejected (account takeover if it leaks).
-- **WebView plugin: UniWebView 6** ($29.99 per seat, v6.11 on 2026-11-02, validated on Unity 6, two-way channel with replies, back button, autoplay, cookies, process-crash recovery) — [docs](https://docs.uniwebview.com/guide/messaging-system.html), [Asset Store](https://assetstore.unity.com/packages/tools/network/uniwebview-6-229335). Alternatives: gree/unity-webview (free, Zlib, no stated Unity 6 support, weaker bridge — [repo](https://github.com/gree/unity-webview)); Vuplex 3D WebView (> $300 for Android+iOS, 3D features not needed — [docs](https://developer.vuplex.com/webview/overview)). Because Chang is public, UniWebView lives in a new **private** submodule `DeMoZ/ChangUniWebView` at `Assets/ThirdParty/UniWebView` (like `ChangExternal`), so a clone without the submodule still compiles. The interface `IGameSurface` (open URL, send a message, close; events message received, back pressed, closed) is in Chang's new `Chang.Games.Contracts` asmdef (plain C#: protocol messages, `GameBridge`, `IGameSurface`). `WebViewGameSurface` is in the submodule, in its own asmdef referencing UniWebView and `Chang.Games.Contracts`, marked `[Preserve]` with a `link.xml` against IL2CPP stripping. `GameInstaller` binds it by type name when the type exists; without it the catalog filter treats `android`/`ios` as unsupported and shows no cards there.
+- **WebView: Chang's own Android plugin `ChangGameWebView.androidlib`** (no paid dependency, owner decision). Java, about 200 lines, next to `ChangGoogleSignIn.androidlib`, Gradle dependency `androidx.webkit:webkit`:
+  - a `WebView` in a full-screen `FrameLayout` added to the Unity activity's content view (works with Activity and GameActivity), so Unity keeps running (at the low frame rate of `HostPause`) and can answer `auth.refresh`;
+  - bridge: `WebViewCompat.addWebMessageListener(webView, "changHost", {gameOrigin}, listener)` — the JS object exists only on the game's origin, unlike `addJavascriptInterface`, which every page sees and which Google Play's Device and Network Abuse policy warns about for untrusted content ([AndroidX WebKit](https://developer.android.com/reference/androidx/webkit/WebViewCompat#addWebMessageListener(android.webkit.WebView,java.lang.String,java.util.Set%3Cjava.lang.String%3E,androidx.webkit.WebViewCompat.WebMessageListener)), [policy](https://support.google.com/googleplay/android-developer/answer/9888379)); messages to C# by `UnityPlayer.UnitySendMessage`, from C# by the listener's `JavaScriptReplyProxy.postMessage` (the first `ready` gives the proxy);
+  - navigation outside the game's origin is blocked (`shouldOverrideUrlLoading`, opened in the external browser instead); JavaScript and DOM storage on, `setMediaPlaybackRequiresUserGesture(false)`, hardware acceleration enabled on the window at runtime (`FLAG_HARDWARE_ACCELERATED`) for WebGL games;
+  - Back (`KEYCODE_BACK` on the WebView) → C# → `exit` offered to the game; a second Back within 2 s, or no answer in 2 s, closes the surface;
+  - `onRenderProcessGone` returns true, destroys the WebView and reports a crash to C# (surface closes with the error popup) instead of killing the app;
+  - safe area: the WebView fills the screen; the game gets the insets in `launch`.
+
+  iOS (with the iOS release): the same surface in Objective-C/Swift with `WKWebView`, `WKScriptMessageHandler` limited to the game's origin and `evaluateJavaScript` for host → game. Alternatives considered: UniWebView 6 ($29.99, rejected: paid, and Chang is public so it would need a private submodule); gree/unity-webview (free, Zlib, but Unity 6 support not stated and its bridge uses `addJavascriptInterface` for every page — [repo](https://github.com/gree/unity-webview)); Vuplex (> $300); Chrome Custom Tabs with a deep link back (no live bridge: no `auth.refresh` or purchase requests, same as `navigate`).
+
+  C# side: `IGameSurface` (open URL, send a message, close; events message received, back pressed, closed, crashed) in Chang's new `Chang.Games.Contracts` asmdef (plain C#: protocol messages, `GameBridge`, `IGameSurface`); `AndroidWebViewGameSurface` in `Game/Games/Surfaces/` calls the plugin through `AndroidJavaObject` and receives `UnitySendMessage` on a host GameObject.
 
 ### D5. Token handoff
 
@@ -236,7 +246,7 @@ Before the rest of the work, a vertical slice on dev (tasks.md §1–§6): dev b
 - **R4. Telegram Web partitions the iframe's storage** (cross-site under `web.telegram.org` — [storage partitioning](https://privacysandbox.google.com/3pcd/storage-partitioning)) → tokens only in memory, no cookies; game saves on the backend.
 - **R5. Unity lock-in for identity** (no bulk export; player ids resolvable only through Unity) → all data is in our database keyed by Unity player id; Custom ID sign-in keeps an exit path; noted in `Docs/save-and-auth.md`.
 - **R6. A hosted game holds a 1-hour token able to write the player's data** → only our own origins are allowlisted; the token never leaves memory; restricted child tokens as a later hardening.
-- **R7. Paid UniWebView in a public repo** → private submodule; a clone without it builds WebGL and hides games on Android.
+- **R7. Own WebView plugin is code we maintain** (WebView quirks per Android version, renderer crashes, audio, rotation) → kept small (one surface, one bridge), crash handling built in, checked on the dev APK on at least two Android versions; gree/unity-webview stays the fallback if it grows.
 - **R8. Game progress is client-trusted** → acceptable for a learning app without competitive play; entitlements are never client-written.
 - **R9. Learning rules drift between C#, TS and Rust** → vectors pinned by tag in every implementation's tests; a rule change is a vectors release.
 - **R10. One VM is a single point of failure** → daily backups, scripted rebuild; Chang keeps working offline from PlayerPrefs and syncs later.
@@ -250,14 +260,14 @@ Before the rest of the work, a vertical slice on dev (tasks.md §1–§6): dev b
 
 ## Docs (Chang)
 
-- New `Docs/games.md`: architecture, catalog, protocol summary with a link to the platform contracts, launch per platform, UniWebView submodule, content export and publish, spike results, how to add a game; row in `Docs/README.md`.
+- New `Docs/games.md`: architecture, catalog, protocol summary with a link to the platform contracts, launch per platform, the Android WebView plugin, content export and publish, spike results, how to add a game; row in `Docs/README.md`.
 - New ADR `Docs/decisions/0002-web-minigames.md` (supersedes the UPM-package plan).
-- `architecture.md` (MinigameState, Games tab, BackendClient, the one asmdef), `save-and-auth.md` (backend instead of Cloud Save, sync and merge, deletion, standalone game sign-in, token handoff), `content-pipeline.md` (export for games, R2), `build-and-deploy.md` (backend and content URLs per environment, promotion including R2, UniWebView submodule), `ui-design-system.md` (five tabs, Games screen and card), `glossary.md` (catalog, host, surface, content version), `learning-logic.md` (vectors are the reference), privacy policy page (backend host, R2, data kept on our server).
+- `architecture.md` (MinigameState, Games tab, BackendClient, the one asmdef), `save-and-auth.md` (backend instead of Cloud Save, sync and merge, deletion, standalone game sign-in, token handoff), `content-pipeline.md` (export for games, R2), `build-and-deploy.md` (backend and content URLs per environment, promotion including R2, the Android WebView plugin and its Gradle dependency), `ui-design-system.md` (five tabs, Games screen and card), `glossary.md` (catalog, host, surface, content version), `learning-logic.md` (vectors are the reference), privacy policy page (backend host, R2, data kept on our server).
 
 ## Part C — ChangGamesSdk (own change `games-sdk-v1`)
 
 Seed for its proposal: the package `com.kruchaang.games.sdk` v1 replaces the v0 contract (major bump) and becomes the client for Unity WebGL games:
-- `HostBridge`: protocol 1 over a `.jslib` (`postMessage` to the parent with origin checks) and the UniWebView JS channel; `launch`, `auth.refresh`, `exit`, `pause`/`resume`, `purchase.request`, `signin.request`; `IsHosted` from the URL fragment; 5 s wait.
+- `HostBridge`: protocol 1 over a `.jslib` (`postMessage` to the parent with origin checks) and the Android WebView's `changHost` object; `launch`, `auth.refresh`, `exit`, `pause`/`resume`, `purchase.request`, `signin.request`; `IsHosted` from the URL fragment; 5 s wait.
 - `PlayerSession`: hosted → host token; standalone → Unity Authentication SDK (Google via a GIS popup `.jslib` like Chang's, guest) with the same Unity project and environment from the hostname (`dev-*` → `dev`).
 - `BackendClient`: `/v1/me`, progress read and changed-log writes, game save with revision, entitlements.
 - `ContentClient`: manifest, `base.json`, sound files (UnityWebRequest).
