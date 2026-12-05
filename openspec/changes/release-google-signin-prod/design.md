@@ -10,7 +10,7 @@
 - **Where it is shown**: `ShowBuildVersion` (prefab `Assets/Project/Prefabs/Ui/BuildVersionData.prefab`, placed in the Bootstrap and Reboot scenes and in `ProfileView`) shows `build: <Application.version>` and `date: <BuildDate>` at the bottom of the login screen. It is drawn on the Unity canvas, so in the browser it is read from a screenshot, not from the DOM.
 - **Build number check** (#104): `WebGLBuildVersion` (`Assets/Project/Scripts/Editor/Build/`) writes `version.json` = `{"version":"<bundleVersion>"}` next to `index.html`. The page (`Assets/WebGLTemplates/ChangPWA/index.html`, `checkBuildVersion`) has its own version baked in (`PRODUCT_VERSION`); on load and when the tab becomes visible it fetches `version.json` with `no-store`, and only if the versions **differ** it clears Cache Storage and reloads (once per deployed version per tab).
 - **Catalog name**: Addressables `m_overridePlayerVersion: '[UnityEditor.PlayerSettings.bundleVersion]'`, so the remote catalog is `catalog_<bundleVersion>.json`, and the player build takes the catalog name from the last content build of the platform. The content must be built (Build & Release) **after** any version change and before the player build.
-- **What production serves now** (checked 2026-12-05 with `curl`): `https://kruchaang.win/version.json` and `www.` → `{"version":"0.1.1"}`; `/privacy/` (the policy) and `/google-auth/` already return 200 and the start page has the privacy link. So an earlier 0.1.1 build with #131 is already on production; whether it has the Google client ID is not known. `dev.` and `staging.` answer 302 to Cloudflare Access.
+- **What production serves now (as of planning)** (checked 2026-12-05 with `curl`): `https://kruchaang.win/version.json` and `www.` → `{"version":"0.1.1"}`; `/privacy/` (the policy) and `/google-auth/` already return 200 and the start page has the privacy link. So an earlier 0.1.1 build with #131 is already on production; whether it has the Google client ID is not known. `dev.` and `staging.` answer 302 to Cloudflare Access.
 
 ### Environments (from `Docs/build-and-deploy.md` → Environments)
 
@@ -35,7 +35,7 @@
 
 ### Other
 
-- This worktree's submodules (`Assets/DMZ.Legacy.LoginScreen` at d999d5f, `ChangExternal`) are not initialized yet.
+- This worktree's submodules (`Assets/DMZ.Legacy.LoginScreen` at d999d5f, `ChangExternal`) are not initialized yet (as of planning).
 - Other sessions can run Build & Release to CCD `dev` and deploy to `dev` at any time.
 
 ## Goals / Non-Goals

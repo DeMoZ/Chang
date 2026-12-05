@@ -119,16 +119,25 @@ Use `--branch staging` and `--branch main` for the other environments.
 
 ### Release flow
 
-1. **Content**: with the WebGL build target, **Chang/Content/Build & Release to dev** (the same as Addressables Groups → Build → Build & Release; CCD `dev`, badge `latest`). Nothing to commit.
-2. **Client**: increment the version in **DMZ/Build Data Window**, run **Chang/Build/WebGL Release**, deploy with `--branch dev`. Check on `dev.kruchaang.win`.
-3. **Promote to staging**: first confirm that dev's `latest` release (Unity Cloud → CCD → `dev` → `WebGL` → Releases) is the one just built, because other sessions release to dev too. Then **Chang/Content/Promote dev to staging** (or in Unity Cloud → CCD, promote the release from `dev`/`WebGL` to `staging`/`WebGL`; it gets `latest` there). Deploy **the same** `Builds/WebGL/Chang` folder with `--branch staging`. Check on `staging.kruchaang.win`.
-4. **Promote to production**: **Chang/Content/Promote staging to production (live)** promotes the CCD release from `staging` to `production` and puts the `live` badge on it; deploy the same folder with `--branch main`.
-5. **Check the badges after every promote**: a promotion can leave the `latest` badge of the SOURCE bucket (and a promoted-into `latest` that was already affected) unresolvable through the client API, although Unity Cloud still shows it. The game then stops at "Failed to load the game". After every promote run, for each environment that matters (the bucket ids are in `AppEnvironment.cs`; the production WebGL bucket is the one under `Production`):
-   `curl -s -o /dev/null -w '%{http_code}\n' "https://<project-id>.client-api.unity3dusercontent.com/client_api/v1/environments/<env>/buckets/<bucket-id>/release_by_badge/<badge>/entry_by_path/content/?path=catalog_<version>.hash"` → `307` is good, `404` ("release not found") is broken. Production uses the `live` badge, which kept working. Dev is healed by running **Build & Release to dev** again (a new release gets a working `latest`). A promotion-only bucket (`staging`) cannot get an upload; the `latest` name is reserved, so the management API refuses to re-assign it. Release 3 of the 2026-12-05 release stayed unresolvable on `staging`; see the change `release-google-signin-prod` notes.
-6. **Unity account for promotions**: **Chang/Content/Promote …** use the Editor's Unity account. If the console shows `401 Unauthorized` on `genesis-token-exchange`, sign in (`unity auth login`) and restart the Editor (`unity close <project>`, then `unity open <project> --build-target WebGL`); an Editor that was open before the sign-in keeps failing.
-7. **Rollback**: content — move the `live` badge back to the previous release in CCD; client — in Cloudflare (Workers & Pages → kruchaang → Deployments) use **Rollback** on the previous production deployment. No rebuild.
+1. **Version**: increment the version in **DMZ/Build Data Window** first. The remote catalog is named after `bundleVersion` (`catalog_<bundleVersion>.json`), and the content build does not run with the player build (`m_BuildAddressablesWithPlayerBuild` is 0), so the version must be final before the content is built.
+2. **Content**: with the WebGL build target, **Chang/Content/Build & Release to dev** (the same as Addressables Groups → Build → Build & Release; CCD `dev`, badge `latest`). Nothing to commit.
+3. **Client**: run **Chang/Build/WebGL Release**, deploy with `--branch dev`. Check on `dev.kruchaang.win`.
+4. **Promote to staging**: first confirm that dev's `latest` release (Unity Cloud → CCD → `dev` → `WebGL` → Releases) is the one just built, because other sessions release to dev too. Then **Chang/Content/Promote dev to staging** (or in Unity Cloud → CCD, promote the release from `dev`/`WebGL` to `staging`/`WebGL`; it gets `latest` there), and run the badge check from [Troubleshooting](#release-troubleshooting) for dev and staging. Deploy **the same** `Builds/WebGL/Chang` folder with `--branch staging`. Check on `staging.kruchaang.win`.
+5. **Promote to production**: **Chang/Content/Promote staging to production (live)** promotes the CCD release from `staging` to `production` and puts the `live` badge on it; run the badge check for staging and production, then deploy the same folder with `--branch main`.
+6. **Rollback**: content — move the `live` badge back to the previous release in CCD; client — in Cloudflare (Workers & Pages → kruchaang → Deployments) use **Rollback** on the previous production deployment. No rebuild.
 
 Keep the build folder (or a zip of it) until the release reaches production, because promotion means deploying the same files.
+
+#### Release troubleshooting
+
+- **Badge check after every promote.** A CCD promote can leave the `latest` badge of the source bucket, and, if the target bucket's `latest` was already broken, the newly promoted release too, unresolvable through the client API although Unity Cloud still shows it. The game then stops at "Failed to load the game". Check the source and target environments of that promote with:
+  `curl -s -o /dev/null -w '%{http_code}\n' "https://<project-id>.client-api.unity3dusercontent.com/client_api/v1/environments/<env>/buckets/<bucket-id>/release_by_badge/<badge>/entry_by_path/content/?path=catalog_<version>.hash"`
+  - `<project-id>`: the host prefix of `Remote.LoadPath` in `Assets/AddressableAssetsData/AddressableAssetSettings.asset`;
+  - `<env>`: `dev`, `staging` or `production`; `<bucket-id>`: the `WebGL` id of that environment in `AppEnvironment.cs`; `<badge>`: `latest` or `live`, as set for that environment in `AppEnvironment.cs`;
+  - `<version>`: `bundleVersion`.
+  `307` is good; `404` (`release not found`) is broken.
+- **Healing.** Dev is healed by running **Build & Release to dev** again (the new release gets a working `latest`). `staging` is promotion-only and the badge name `latest` is reserved (the management API refuses to assign it), so a broken staging `latest` cannot be fixed by hand. Known issue: staging `latest` can stay unresolvable after a promote; it is tracked in a GitHub issue.
+- **401 on a promote.** **Chang/Content/Promote …** use the Editor's Unity account. If the console shows `401 Unauthorized` on `genesis-token-exchange`, sign in (`unity auth login`) and restart the Editor (`unity close <project>`, then `unity open <project> --build-target WebGL`); an Editor that was open before the sign-in keeps failing.
 
 ### One-time manual setup
 
