@@ -13,6 +13,6 @@ A release SHALL be promoted between environments without a rebuild: production (
 - **WHEN** the release is deployed to production and anyone opens `kruchaang.win` or `www.kruchaang.win`
 - **THEN** the login screen shows the same `build:` and `date:` as were recorded for the build checked on dev
 
-#### Scenario: Content promote without the matching client
+#### Scenario: Content promote paired with the matching client
 - **WHEN** the CCD release of a new build is promoted to production
 - **THEN** the client build checked on dev with that content is deployed to production in the same step, so production never serves a client that lacks a local bundle the new catalog references
