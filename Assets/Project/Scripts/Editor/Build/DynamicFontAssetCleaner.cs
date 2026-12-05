@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEditor;
 using UnityEditor.Build;
@@ -29,7 +30,12 @@ namespace Chang.Editor.Build
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
 
-                if (font == null || !IsDynamic(font) || !ClearsOnBuild(font) || IsFullyCleared(font))
+                if (font == null || !IsDynamic(font) || HasBrokenAtlas(font))
+                    continue;
+
+                using var so = new SerializedObject(font);
+
+                if (!so.FindProperty("m_ClearDynamicDataOnBuild").boolValue || IsFullyCleared(font, so))
                     continue;
 
                 font.ClearFontAssetData(true);
@@ -45,16 +51,17 @@ namespace Chang.Editor.Build
                    || font.atlasPopulationMode == AtlasPopulationMode.DynamicOS;
         }
 
-        private static bool ClearsOnBuild(TMP_FontAsset font)
+        private static bool HasBrokenAtlas(TMP_FontAsset font)
         {
-            return new SerializedObject(font).FindProperty("m_ClearDynamicDataOnBuild").boolValue;
+            return font.atlasTextures == null || font.atlasTextures.Length == 0 || font.atlasTextures[0] == null;
         }
 
-        private static bool IsFullyCleared(TMP_FontAsset font)
+        private static bool IsFullyCleared(TMP_FontAsset font, SerializedObject so)
         {
             TMP_FontFeatureTable features = font.fontFeatureTable;
 
             return font.glyphTable.Count == 0
+                   && so.FindProperty("m_UsedGlyphRects").arraySize == 0
                    && font.characterTable.Count == 0
                    && (features == null
                        || (IsEmpty(features.glyphPairAdjustmentRecords)
@@ -67,7 +74,7 @@ namespace Chang.Editor.Build
                    && font.atlasTexture.height <= 1;
         }
 
-        private static bool IsEmpty<T>(System.Collections.Generic.List<T> list)
+        private static bool IsEmpty<T>(List<T> list)
         {
             return list == null || list.Count == 0;
         }

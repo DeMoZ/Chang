@@ -46,7 +46,7 @@ namespace Chang.Tests.EditMode
                 .Select(AssetDatabase.GUIDToAssetPath)
                 .Where(path =>
                 {
-                    string text = File.ReadAllText(path);
+                    string text = File.ReadAllText(path).Replace("\r\n", "\n");
                     return (text.Contains("m_AtlasPopulationMode: 1") || text.Contains("m_AtlasPopulationMode: 2"))
                            && text.Contains("m_ClearDynamicDataOnBuild: 1");
                 });
@@ -55,7 +55,7 @@ namespace Chang.Tests.EditMode
         [TestCaseSource(nameof(DynamicFontPaths))]
         public void DynamicFont_IsCommittedFullyCleared(string path)
         {
-            string text = File.ReadAllText(path);
+            string text = File.ReadAllText(path).Replace("\r\n", "\n");
 
             foreach (string marker in ClearedMarkers)
                 Assert.IsTrue(text.Contains(marker), $"{path}: missing {marker.Trim()}");
@@ -83,7 +83,7 @@ namespace Chang.Tests.EditMode
                 .Where(file => extensions.Any(ext => file.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
                 .Where(file =>
                 {
-                    string text = File.ReadAllText(file);
+                    string text = File.ReadAllText(file).Replace("\r\n", "\n");
                     return text.Contains(RemovedFontGuid) || text.Contains(RemovedTtfGuid);
                 })
                 .ToArray();
