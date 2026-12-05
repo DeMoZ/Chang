@@ -40,6 +40,7 @@ namespace Chang.Resources
         private class Environment
         {
             public string Badge;
+            public string BackendUrl;
 
             /// <summary>Bucket id by platform (bucket name = BuildTarget name).</summary>
             public Dictionary<string, string> Buckets;
@@ -50,6 +51,7 @@ namespace Chang.Resources
         {
             [Dev] = new Environment
             {
+                BackendUrl = "https://dev-api.kruchaang.win",
                 Badge = "latest",
                 Buckets = new Dictionary<string, string>
                 {
@@ -61,6 +63,7 @@ namespace Chang.Resources
             },
             [Staging] = new Environment
             {
+                BackendUrl = "https://api.kruchaang.win",
                 Badge = "latest",
                 Buckets = new Dictionary<string, string>
                 {
@@ -72,6 +75,7 @@ namespace Chang.Resources
             },
             [Production] = new Environment
             {
+                BackendUrl = "https://api.kruchaang.win",
                 Badge = "live",
                 Buckets = new Dictionary<string, string>
                 {
@@ -87,6 +91,10 @@ namespace Chang.Resources
         /// The current environment name, also used for UnityServices initialization.
         /// </summary>
         public static string Current { get; private set; } = DefaultEnvironment;
+
+        public static string BackendUrl => GetBackendUrl(Current);
+
+        public static string ContentUrl => GetContentUrl(Current);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Initialize()
@@ -153,6 +161,16 @@ namespace Chang.Resources
             }
 
             return Array.IndexOf(ProductionHosts, host) >= 0 ? Production : null;
+        }
+
+        public static string GetBackendUrl(string environmentName)
+        {
+            return Environments.TryGetValue(environmentName, out Environment environment) ? environment.BackendUrl : null;
+        }
+
+        public static string GetContentUrl(string environmentName)
+        {
+            return Environments.ContainsKey(environmentName) ? $"https://content.kruchaang.win/{environmentName}/" : null;
         }
 
         /// <summary>
