@@ -140,11 +140,15 @@ Penpot draws element states as component variants. `DesignStates` switches an el
 | Element | States (variants) | Switched by |
 |---|---|---|
 | Answer option (`Items/OptionToggle`) | OptionCard Default, Selected, Correct, Wrong | `CToggle` |
+| Question panel option (`Items/OptionToggleCompact`) | OptionCard Compact Default, Compact Selected, Compact Correct, Compact Wrong | `CToggle` |
 | Match tile (`Items/MatchToggle`) | MatchTile Default, Selected, Matched, Wrong | `CToggle` |
 | Sentence chips (`Items/ChipToggle`, `ChipFixedToggle`) | WordChip Default, Placed / Fixed | `CToggle` |
+| Question panel chips (`Items/ChipToggleCompact`, `ChipFixedToggleCompact`) | WordChip Compact Default, Compact Placed / Compact Fixed | `CToggle` |
 | Lesson in the book (`Items/LessonItem`) | LessonNode New, Score 0…100pct | `GameBookItem.SetProgress` (mark sum of the lesson) |
 | Section header (`Items/SectionHeader`) | SectionHeader Expanded, Collapsed | the chevron; collapsing hides the lessons |
-| Tab bar (`MainUI`) | TabBar Words, Sentences, Repeat, Profile | `MainUiView` |
+| Tab bar (`MainUI`) | TabBar Words, Sentences, Repeat, Games, Profile | `MainUiView` |
+| Question panel (`QuestionPanelView`) | QuestionPanel Word, Sentence | `QuestionPanelView` |
+| Question feedback bar (in the panel footer) | QuestionFeedbackBar Correct, Wrong | `QuestionPanelView` |
 | Feedback sheet (`GameOverlay`) | FeedbackSheet Correct, Wrong | `PagesContinueView` |
 | Result row (`Items/ResultRow`) | ResultRow Up, Down | `ResultItem` |
 
@@ -162,6 +166,25 @@ The mascot is drawn at runtime, not from the imported SVG sprites, because the p
 To change the options, change the generator in Penpot and `MascotSvg`/`MascotCatalog` together.
 
 **Mascot editor** (`MascotEditorController` / `MascotEditorView`) is built from the screen "Profile · Mascot — Hat" (the other tab screens only show other grids) and lives in `MainUI` over the tabs. The profile opens it with the pencil on the avatar or the "My mascot" row. Tabs switch the part (the row swipes sideways, `HorizontalDragScroll`), the grid shows 20 options of the part (color parts as swatches), the preview follows every change, Random rolls a full combination. Save writes the look to the profile (`ProfileService.SaveProfileDataAsync`), Back drops the changes. The profile header shows the saved mascot.
+
+### Tabs, Games and the question panel
+
+The tab bar has five tabs: Words, Sentences, Repeat, Games, Profile. The tabs are 104 units wide and their labels are Prompt 20 (the builder shrinks a label that does not fit, width of the bar ÷ 5). The Games tab has the gamepad icon `icon / games`; the variant `TabBar/Games` draws it selected.
+
+**Games screen** (`Games · List`, built by `BuildGames` into `Views/GamesView.prefab`, `GamesView`): header (Thai title, title) and a list `List` of `GameCard` items; the tab bar of the screen is hidden, `MainUI` has one for all tabs. The list is filled from `GamesCatalog` by `GamesController`.
+
+**`GameCard`** (`Available`, `Locked`; built into `Views/Items/GameCardItem.prefab`, `GameCardItem`): layers `Icon` (`Art` is replaced by the game's sprite), `Texts` (`Title`, `Description`, `Reason` with the lock and `Text`), `Action` (`icon / play`, `icon / lock`). `Reason` is hidden in `Available` and shown for a locked game with the localized reason.
+
+**Question panel** (`BuildQuestionPanel`, `Views/QuestionPanelView.prefab`, `QuestionPanelView`): the host's panel that a minigame opens over an area of its screen (see `games.md`). Components:
+
+- `QuestionPanel` `Word` and `Sentence`: `Header` (`Kind`, sound and close icon buttons), `Prompt` (`Thai`, `Phonetics`), `Options`, `Translation`, `Sentence` (the display row), `Pool` (the chips), `Footer` (the Check button and the hidden feedback bar). `Word` shows `Prompt` and `Options`; `Sentence` shows `Translation`, `Sentence` and `Pool`. The panel switches between them with `DesignStates`.
+- `QuestionFeedbackBar` `Correct`, `Wrong`: `Mark`, `Texts` (`Head`, `Answer` with `Thai` and `Translation`) and the Continue button, shown only in `Wrong`.
+- Compact size variants for the panel, added to the existing groups so they have the same layers: `OptionCard/Compact Default|Compact Selected|Compact Correct|Compact Wrong`, `WordChip/Compact Default|Compact Placed|Compact Fixed`, `SentenceSlot/Compact Empty`. A question option uses the OptionCard compact states; a chip in the pool uses Default (free) and Placed (already in a place); the row of the sentence uses Default (a word the player placed) and Fixed (a word given by the sentence). The empty place of the row is drawn as `SentenceSlot/Compact Empty` in the design.
+- Fit: the panel fits half of a 375×667 screen without scrolling (6 options, or 8 chips with 4 places).
+
+**Blur backdrop.** The panel covers the area of the game that opened it. Behind the panel card a `RawImage` shows a blurred snapshot of the screen taken when the panel opens (`BlurSnapshot`: one screenshot at the end of the frame, ×4 downsample, two passes of `UIBlur.shader`, a 5-tap Gaussian, cropped to the area through `uvRect`), with an Ink scrim (35 %) on top. The snapshot is refreshed when a new question is shown; if the capture fails, only the scrim is shown. The panel keeps no per-frame cost while it is open.
+
+The views are built by `DesignViewsBuilder.BuildGames` and `BuildQuestionPanel` (file `DesignViewsBuilder.Games.cs`). `Use Views In Scenes` puts `GamesView` in the `MainUI` tabs and adds the root canvases `MinigameUI` (with `MinigameRoot`, above the lobby, below the popups) and `QuestionUI` (with `QuestionPanelView`, above `MinigameUI`) and the `GamesAudio` source.
 
 ### Screen size
 
