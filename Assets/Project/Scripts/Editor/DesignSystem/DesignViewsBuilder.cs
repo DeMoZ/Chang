@@ -84,6 +84,7 @@ namespace Chang.Editor.DesignSystem
                 BuildPopup();
                 BuildLoading();
                 BuildLogin();
+                BuildQuestionPanel();
 
                 AssetDatabase.SaveAssets();
                 Debug.Log($"[{nameof(DesignViewsBuilder)}] [{nameof(BuildAll)}] Views built in {ViewsRoot}");

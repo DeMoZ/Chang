@@ -23,6 +23,7 @@ namespace Chang.Editor.DesignSystem
             var vocabulary = BuildBook<BookVocabularyView>("Words - Book", "BookVocabularyView", items, "Lobby.Tab.Words", null);
             var sentences = BuildBook<BookSentencesView>("Sentences - Book", "BookSentencesView", items, "Lobby.Tab.Sentences", "Content|Preview");
             var repetition = BuildRepetition(items);
+            var games = BuildGames();
             var profile = BuildProfile();
             var mascotEditor = BuildMascotEditor();
 
@@ -32,7 +33,7 @@ namespace Chang.Editor.DesignSystem
 
                 var tabs = Child(content, "Tabs", 0);
                 Stretch(tabs);
-                foreach (var tabView in new[] { vocabulary, sentences, repetition, profile })
+                foreach (var tabView in new[] { vocabulary, sentences, repetition, games, profile })
                 {
                     Stretch(Instance(tabView, tabs, tabView.name));
                 }
@@ -47,7 +48,7 @@ namespace Chang.Editor.DesignSystem
                 Hide(editor);
                 var group = GetOrAdd<ToggleGroup>(tabBar);
                 group.allowSwitchOff = false;
-                var states = States(tabBar.gameObject, "TabBar", new[] { "Words", "Sentences", "Repeat", "Profile" }, "Words");
+                var states = States(tabBar.gameObject, "TabBar", new[] { "Words", "Sentences", "Repeat", "Games", "Profile" }, "Words");
 
                 TabToggle Tab(string name, string key)
                 {
@@ -56,7 +57,7 @@ namespace Chang.Editor.DesignSystem
                     toggle.group = group;
                     var label = Q(t, "Label");
                     Localize(label, key);
-                    FitWidth(label, DesignSize(Component("TabBar/Words")).x / 4f - 12f);
+                    FitWidth(label, DesignSize(Component("TabBar/Words")).x / 5f - 12f);
                     var tabToggle = GetOrAdd<TabToggle>(t);
                     Set(tabToggle, ("_toggle", toggle), ("_word", label.GetComponent<TMP_Text>()));
                     return tabToggle;
@@ -69,6 +70,7 @@ namespace Chang.Editor.DesignSystem
                     ("vocabularyToggle", Tab("Words", "Lobby.Tab.Words")),
                     ("sentencesToggle", Tab("Sentences", "Lobby.Tab.Sentences")),
                     ("repetitionToggle", Tab("Repeat", "Lobby.Tab.Repeat")),
+                    ("gamesToggle", Tab("Games", "Lobby.Tab.Games")),
                     ("profileToggle", Tab("Profile", "Lobby.Tab.Profile")),
                     ("tabBarStates", states));
             });

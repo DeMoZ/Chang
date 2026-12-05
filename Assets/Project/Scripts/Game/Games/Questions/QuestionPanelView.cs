@@ -288,6 +288,11 @@ namespace Chang.Games
         {
             foreach (Transform child in parent)
             {
+                if (child.name.StartsWith("#"))
+                {
+                    continue;
+                }
+
                 Destroy(child.gameObject);
             }
         }
