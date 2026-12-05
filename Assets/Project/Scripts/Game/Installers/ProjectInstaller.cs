@@ -2,6 +2,7 @@ using Chang.Profile;
 using Chang.Resources;
 using Chang.Services;
 using Chang.Services.Auth;
+using Chang.Services.Backend;
 using DMZ.Legacy.LoginScreen;
 using Popup;
 using UnityEngine;
@@ -28,6 +29,7 @@ namespace Chang
             BindLogin();
 
             Container.BindInterfacesAndSelfTo<AuthorizationService>().AsSingle();
+            Container.Bind<BackendClient>().AsSingle();
             Container.BindInterfacesAndSelfTo<ProfileService>().AsSingle();
             Container.Bind<LanguagesConfig>().FromScriptableObjectResource(LanguagesConfig.ResourcePath).AsSingle();
             Container.BindInterfacesAndSelfTo<LocalizationService>().AsSingle();
