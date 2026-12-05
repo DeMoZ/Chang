@@ -19,7 +19,7 @@
 
 ## What exists today
 
-- **Content:** Addressables are built with **Build & Release** into the `CCDBuildData` folder and uploaded to CCD (environment `dev`, badge `latest`); see [Content builds](#content-builds). The Addressables profile is in CCD **Automatic** mode: the bucket is the one named after the build target (`WebGL`, `Android`, `StandaloneOSX`), so content of different platforms does not overwrite each other.
+- **Content:** Addressables are built with **Build & Release** into the `CCDBuildData` folder and uploaded to CCD (environment `dev`, badge `live`, assigned by the tooling); see [Content builds](#content-builds). The Addressables profile is in CCD **Automatic** mode: the bucket is the one named after the build target (`WebGL`, `Android`, `StandaloneOSX`), so content of different platforms does not overwrite each other.
 - **Client:** **Chang/Build/WebGL Release** and **Chang/Build/WebGL Development** (`Assets/Project/Scripts/Editor/Build/WebGLBuild.cs`) build WebGL to `Builds/WebGL/Chang`. **Chang/Build/Android APK (dev / staging / production)** (`AndroidBuild.cs`) builds an APK for one environment to `Builds/Android`; see [Android and Editor](#android-and-editor). **DMZ/Build Data Window** shows the version and the last build date and can increment the version (`bundleVersion`).
 - **Build info:** on every player build `OnBuildPreprocesses` (LoginScreen submodule, `BuildConfig/Editor/`) writes the version and the current date to `Assets/Resources/BuildInfo/BuildInfo.asset`, creating it if missing. The asset is generated and in `.gitignore`. `ShowBuildVersion` (prefab `BuildVersionData`: Profile view, Bootstrap, Reboot) loads it with `Resources.Load` and shows `build: <Application.version>` and `date: <build date>`, or `date: editor` when no build has been made yet.
 - There is no CI and no command-line build script.
@@ -32,9 +32,10 @@ Issue [#83](https://github.com/DeMoZ/Chang/issues/83). Three tiers; a build is *
 
 | Env | Purpose | Web address (Cloudflare Pages) | Unity Cloud environment / CCD badge | Access |
 |---|---|---|---|---|
-| dev | development, Editor, any commit, may be broken | `dev.kruchaang.win` | `dev` / `latest` | private (Cloudflare Access) |
-| staging | release candidate, checked before prod | `staging.kruchaang.win` | `staging` / `latest` | private (Cloudflare Access) |
+| dev | development, Editor, any commit, may be broken | `dev.kruchaang.win` | `dev` / `live` | private (Cloudflare Access) |
 | prod | what players see | `kruchaang.win` | `production` / `live` | public |
+
+Staging (`staging.kruchaang.win`, CCD `staging`, badge `live` in code) exists in code and CCD but is not used in the release flow for now: it is not deployed and is left as is.
 
 The domain `kruchaang.win`, Pages and Access are in the Cloudflare account demozbox@gmail.com. Production hosts are listed in `ProductionHosts` in `AppEnvironment.cs`.
 
@@ -43,9 +44,9 @@ The domain `kruchaang.win`, Pages and Access are in the Cloudflare account demoz
 - **Environment** (`dev`, `staging`, `production`): a separate copy of the project's Unity Gaming Services data: CCD content, Cloud Save data, Remote Config. Player accounts (Authentication) are shared by all environments of the project; the data saved for a player is per environment.
 - **Bucket**: a folder of content files in CCD inside one environment, one per platform (`WebGL`, `Android`, `StandaloneOSX`, `iOS`; the name is the build target name, Addressables looks the bucket up by it). Buckets with the same name in different environments are different buckets with different ids.
 - **Release**: an immutable snapshot of a bucket (catalog + bundles). Every upload or promotion creates a new release.
-- **Badge**: a label on one release; the game asks for "the release with badge X". `latest` is moved by CCD to the newest release automatically; `live` is moved by hand.
+- **Badge**: a label on one release; the game asks for "the release with badge X". `live` is moved by hand (by the Chang/Content tooling) and is the badge every environment uses. `latest` is moved by CCD but is not used: after a promote its client-API lookup in the source bucket can break and it cannot be assigned by hand (#152).
 - **Promotion**: copying a release into a bucket of another environment.
-- **Promotion only** bucket: content can get there only by promotion, no direct uploads or deletes. `staging` and `production` buckets are promotion only, so they contain exactly what was checked in the previous environment.
+- **Promotion only** bucket: content can get there only by promotion, no direct uploads or deletes. `staging` and `production` buckets are promotion only, so production contains exactly what was checked in `dev`.
 
 ### How the client picks the environment
 
@@ -61,7 +62,7 @@ The environment is used for:
 - **CCD content**: `Remote.LoadPath` is built from `{CcdManager.EnvironmentName}`, `{CcdManager.BucketId}` and `{CcdManager.Badge}`, evaluated at runtime. Addressables fills `CcdManager` from the content build only if it is not set yet, so `AppEnvironment` sets it first (bucket by platform, badge by environment). The bucket ids are in the same file;
 - **Unity Gaming Services** (Cloud Save, Remote Config): `ProjectInstaller` passes `AppEnvironment.Current` to `LogInController`, which calls `InitializationOptions.SetEnvironmentName` before `UnityServices.InitializeAsync`.
 
-The catalog and bundles are the same in every environment (the load path inside the catalog has the `{CcdManager.*}` placeholders), so a CCD release can be promoted from `dev` to `staging` to `production` as is.
+The catalog and bundles are the same in every environment (the load path inside the catalog has the `{CcdManager.*}` placeholders), so a CCD release can be promoted from `dev` to `production` as is.
 
 In the Editor, CCD content is loaded only with the Addressables Play Mode Script **Use Existing Build**; with **Use Asset Database** (the default) the content comes from the project and the environment only affects Unity Gaming Services.
 
@@ -115,28 +116,28 @@ One Pages project `kruchaang` (Direct Upload), one branch per environment: `main
 npx wrangler pages deploy Builds/WebGL/Chang --project-name kruchaang --branch dev
 ```
 
-Use `--branch staging` and `--branch main` for the other environments.
+Use `--branch main` for production.
 
 ### Release flow
 
 1. **Version**: increment the version in **DMZ/Build Data Window** first. The remote catalog is named after `bundleVersion` (`catalog_<bundleVersion>.json`), and the content build does not run with the player build (`m_BuildAddressablesWithPlayerBuild` is 0), so the version must be final before the content is built.
-2. **Content**: with the WebGL build target, **Chang/Content/Build & Release to dev** (the same as Addressables Groups → Build → Build & Release; CCD `dev`, badge `latest`). Nothing to commit.
+2. **Content**: with the WebGL build target, **Chang/Content/Build & Release to dev** (the same upload as Addressables Groups → Build → Build & Release; CCD `dev`). It then puts the dev `live` badge on the release it created and prints `ContentRelease: Build & Release WebGL done, release <id> (#<n>), badge live`. Nothing to commit.
 3. **Client**: run **Chang/Build/WebGL Release**, deploy with `--branch dev`. Check on `dev.kruchaang.win`.
-4. **Promote to staging**: first confirm that dev's `latest` release (Unity Cloud → CCD → `dev` → `WebGL` → Releases) is the one just built, because other sessions release to dev too. Then **Chang/Content/Promote dev to staging** (or in Unity Cloud → CCD, promote the release from `dev`/`WebGL` to `staging`/`WebGL`; it gets `latest` there), and run the badge check from [Troubleshooting](#release-troubleshooting) for dev and staging. Deploy **the same** `Builds/WebGL/Chang` folder with `--branch staging`. Check on `staging.kruchaang.win`.
-5. **Promote to production**: **Chang/Content/Promote staging to production (live)** promotes the CCD release from `staging` to `production` and puts the `live` badge on it; run the badge check for staging and production, then deploy the same folder with `--branch main`.
-6. **Rollback**: content — move the `live` badge back to the previous release in CCD; client — in Cloudflare (Workers & Pages → kruchaang → Deployments) use **Rollback** on the previous production deployment. No rebuild.
+4. **Promote to production** (always together with the client deploy): make sure the Editor is signed in to the Unity account (a 401 on Promote needs a sign-in and an Editor restart, see [Troubleshooting](#release-troubleshooting)), then confirm in Unity Cloud → CCD → `dev` → `WebGL` → Releases that dev's `live` release is the one just built (release number from the console line of step 2), because other sessions release to dev too. Then deploy **the same** `Builds/WebGL/Chang` folder checked on dev: `npx wrangler pages deploy Builds/WebGL/Chang --project-name kruchaang --branch main`. Right after Wrangler reports success run **Chang/Content/Promote dev to production (live)**: it promotes the CCD release from `dev` to `production` and puts the `live` badge on it. Then run the badge check from [Troubleshooting](#release-troubleshooting) for dev and production and open `kruchaang.win` (Play, guest, one lesson). The client holds local Addressables bundles (for example monoscripts) that the catalog of the same build references, so a new release needs its own client build; the deploy goes first because the promote takes seconds, so the window with a mismatch is the shortest. If the promote fails after the deploy, roll back the Pages deployment at once (step 5), fix the cause, then run the deploy and the promote again.
+5. **Rollback**: move the production `live` badge back to the previous release in CCD **and** roll back the client in Cloudflare (Workers & Pages → kruchaang → Deployments → **Rollback** on the previous production deployment), together. No rebuild.
 
 Keep the build folder (or a zip of it) until the release reaches production, because promotion means deploying the same files.
 
 #### Release troubleshooting
 
-- **Badge check after every promote.** A CCD promote can leave the `latest` badge of the source bucket, and, if the target bucket's `latest` was already broken, the newly promoted release too, unresolvable through the client API although Unity Cloud still shows it. The game then stops at "Failed to load the game". Check the source and target environments of that promote with:
+- **Badge check after every promote.** A CCD promote can leave a badge of the source bucket, or of the promoted release, unresolvable through the client API although Unity Cloud still shows it. The game then stops at "Failed to load the game". Check the source and target environments of that promote with:
   `curl -s -o /dev/null -w '%{http_code}\n' "https://<project-id>.client-api.unity3dusercontent.com/client_api/v1/environments/<env>/buckets/<bucket-id>/release_by_badge/<badge>/entry_by_path/content/?path=catalog_<version>.hash"`
   - `<project-id>`: the host prefix of `Remote.LoadPath` in `Assets/AddressableAssetsData/AddressableAssetSettings.asset`;
-  - `<env>`: `dev`, `staging` or `production`; `<bucket-id>`: the `WebGL` id of that environment in `AppEnvironment.cs`; `<badge>`: `latest` or `live`, as set for that environment in `AppEnvironment.cs`;
+  - `<env>`: `dev` or `production`; `<bucket-id>`: the `WebGL` id of that environment in `AppEnvironment.cs`; `<badge>`: `live`;
   - `<version>`: `bundleVersion`.
   `307` is good; `404` (`release not found`) is broken.
-- **Healing.** Dev is healed by running **Build & Release to dev** again (the new release gets a working `latest`). `staging` is promotion-only and the badge name `latest` is reserved (the management API refuses to assign it), so a broken staging `latest` cannot be fixed by hand. Known issue: staging `latest` can stay unresolvable after a promote; it is tracked in issue #152 (https://github.com/DeMoZ/Chang/issues/152).
+- **"Failed to load the game" after a promote while the badge checks answer `307`.** The deployed client lacks a local bundle that the new catalog needs: the console shows `Failed to decompress data for the AssetBundle '…/StreamingAssets/aa/WebGL/….bundle'` and `curl -sI` of that URL returns `text/html`. Deploy the matching client build (`--branch main`), or move `live` back to the release that matches the deployed client (see step 5).
+- **Healing.** To heal a broken `live`, assign `live` again (to the same release, or to the previous one) in Unity Cloud → CCD → environment → bucket → Badges; to be confirmed by the #152 check. Tracked in issue #152 (https://github.com/DeMoZ/Chang/issues/152).
 - **401 on a promote.** **Chang/Content/Promote …** use the Editor's Unity account. If the console shows `401 Unauthorized` on `genesis-token-exchange`, sign in (`unity auth login`) and restart the Editor (`unity close <project>`, then `unity open <project> --build-target WebGL`); an Editor that was open before the sign-in keeps failing.
 
 ### One-time manual setup
@@ -170,9 +171,9 @@ Issue [#103](https://github.com/DeMoZ/Chang/issues/103).
 
 - Remote groups (`Remote_*`) use bundle naming **Append Hash**: `<name>_<hash>.bundle`. The hash changes with the content, so an updated bundle gets a new URL and a CDN or browser cache can never serve the old one. Every content build can rename bundles, so the catalog and the bundles always go to CCD together.
 - `CCDBuildData` is the folder the Addressables CCD **Automatic** profile builds into (the path is fixed in the Addressables package). **Build & Release** deletes it, builds, uploads its contents to the bucket of the active build target and creates a release. The folder is in `.gitignore`.
-- Build artifacts are stored only in CCD: every release is an immutable snapshot of a bucket (catalog + bundles), promotion copies it to `staging` and `production`, rollback moves the badge back. Nothing is kept in git. `addressables_content_state.bin` is not needed: content is always built from scratch, "Update a Previous Build" is not used.
+- Build artifacts are stored only in CCD: every release is an immutable snapshot of a bucket (catalog + bundles), promotion copies it to `production`, rollback moves the badge back. Nothing is kept in git. `addressables_content_state.bin` is not needed: content is always built from scratch, "Update a Previous Build" is not used.
 - The remote catalog is named after the player version (`catalog_<bundleVersion>.json`); the player build takes the catalog name from the last content build of its platform. Build the content before the player.
-- **Chang/Content** (`Assets/Project/Scripts/Editor/Build/ContentRelease.cs`) works with the active build target: Build & Release to `dev`, and promotion of the release a badge points to into the next environment through the CCD Management API with the Editor's Unity account. Bucket ids and badges come from `AppEnvironment`. The menu items can be run from a terminal: `unity command menu --project-path . "Chang/Content/Build & Release to dev"` (the result is in the Editor console).
+- **Chang/Content** (`Assets/Project/Scripts/Editor/Build/ContentRelease.cs`) works with the active build target: **Build & Release to dev** (uploads, then assigns dev `live` to the new release) and **Promote dev to production (live)** (copies the dev `live` release into production and assigns production `live`), through the CCD Management API with the Editor's Unity account. `AppEnvironmentTests` (EditMode) keeps the badge `live` and the bucket ids of every environment checked. Bucket ids and badges come from `AppEnvironment`. The menu items can be run from a terminal: `unity command menu --project-path . "Chang/Content/Build & Release to dev"` (the result is in the Editor console).
 - Each platform has its own bucket, so after a change of the bundle settings run Build & Release once per platform (switch the build target first).
 
 ### Android and Editor
@@ -187,7 +188,7 @@ Content per platform and environment:
 | `Android` | the same with the Android build target | the same with the Android target | Android APK: environment written into the build; Editor with the Android target |
 | `StandaloneOSX` | the same with the macOS build target | the same with the macOS target | Editor with the macOS target |
 
-Each platform goes through `dev` → `staging` → `production` on its own: Chang/Content and the bucket always follow the **active build target**, so switch the target before Build & Release or Promote.
+Each platform goes through `dev` → `production` on its own: Chang/Content and the bucket always follow the **active build target**, so switch the target before Build & Release or Promote. APKs also carry local bundles, so a content promote needs APKs built from the same build (not covered by this change).
 
 **Android builds.** An app has no page hostname, so the environment is fixed at build time:
 
@@ -196,19 +197,19 @@ Each platform goes through `dev` → `staging` → `production` on its own: Chan
 - the catalog name comes from the last content build of the platform (see [Content builds](#content-builds)), so run Build & Release with the Android target before the first Android build of a new version;
 - install on a device: `adb install -r "Builds/Android/Chang-<version>-<environment>.apk"`. The Unity log shows `AppEnvironment: <environment>, bucket Android <id>, badge <badge>`.
 
-Release: Build & Release Android content to `dev` → test the `(dev)` APK → promote to `staging` → test the `(staging)` APK → promote to `production` → the `(production)` build goes to the stores. The store build (AAB, signing, version code) is not set up yet.
+Release: Build & Release Android content to `dev` → test the `(dev)` APK → promote to `production` → the `(production)` build goes to the stores. The store build (AAB, signing, version code) is not set up yet.
 
 **Testing an environment:**
 
 - **Editor**: Chang/Environment → Dev / Staging / Production picks the environment for Play mode (accounts, Cloud Save, and CCD content). Remote content is loaded only with the Addressables Play Mode Script **Use Existing Build**, from the bucket of the active build target, so that platform's content must be released to that environment. With **Use Asset Database** the content comes from the project.
 - **Android device**: install the APK of that environment; dev and production APKs have the same bundle id, so one replaces the other (the player data in the cloud stays per environment).
-- **WebGL**: open `dev.`, `staging.` or `kruchaang.win`.
+- **WebGL**: open `dev.` or `kruchaang.win`.
 
 ### Build number check
 
 Issue [#104](https://github.com/DeMoZ/Chang/issues/104). A player can run an old client against newer content: a page from the Service Worker's offline cache, or a tab (an installed PWA) kept open across a deploy. The content catalog is named after the player version, so an old client would look for a catalog that the new CCD release does not have.
 
-- Every WebGL build gets `version.json` next to `index.html`: `{"version":"<bundleVersion>"}`, written by `WebGLBuildVersion` (a build postprocessor, `Assets/Project/Scripts/Editor/Build/`). It is deployed with the build, so each environment (`dev.`, `staging.`, `kruchaang.win`) checks against its own deploy; nothing to set by hand.
+- Every WebGL build gets `version.json` next to `index.html`: `{"version":"<bundleVersion>"}`, written by `WebGLBuildVersion` (a build postprocessor, `Assets/Project/Scripts/Editor/Build/`). It is deployed with the build, so each environment (`dev.`, `kruchaang.win`) checks against its own deploy; nothing to set by hand.
 - `index.html` has its own build version baked in (`PRODUCT_VERSION`, the same as `Application.version`). On load and whenever the tab becomes visible again it fetches `version.json` past all caches (`no-store`, `no-cache` in `_headers`, skipped by the Service Worker). If the versions differ, it deletes the Cache Storage (the Service Worker and Unity caches) and reloads the page. At most one reload per deployed version per tab (`sessionStorage`), so a stale CDN response cannot cause a reload loop. Offline or without `version.json` (e.g. Unity Play) nothing happens.
 - A new deploy is picked up only when the version changes: increment it in **DMZ/Build Data Window** for every release.
 - Mobile (open the store page on a mismatch) is not done: it needs the store pages and a shared value per environment (e.g. Remote Config).
@@ -229,7 +230,7 @@ Images are drawn from the mascot (`Assets/Project/UI/Vectors/Mascot`) and the co
 | File | Size | Used for |
 |---|---|---|
 | `Tools/PageArt/unity-play-thumbnail.png` | 1280×720 | Unity Play thumbnail (max 1 MB) |
-| `TemplateData/og-image.png` | 1200×630 | `og:image` / `twitter:image` (absolute URL on `kruchaang.win`, also for `dev.`/`staging.`) |
+| `TemplateData/og-image.png` | 1200×630 | `og:image` / `twitter:image` (absolute URL on `kruchaang.win`, also for `dev.`) |
 | `TemplateData/icons/icon-192.png`, `icon-512.png` | 192, 512 | PWA icons, `purpose: any` |
 | `TemplateData/icons/icon-maskable-512.png` | 512 | PWA icon, `purpose: maskable` (mascot inside the safe zone) |
 | `TemplateData/icons/apple-touch-icon.png` | 180 | iOS home screen |
