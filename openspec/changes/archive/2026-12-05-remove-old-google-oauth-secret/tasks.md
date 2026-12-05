@@ -30,8 +30,9 @@ Notes for the executor:
 
 ## 4. Integration checks (Unity)
 
-- [ ] 4.1 Roman opens the project from this worktree in Unity; verify the Console shows no compile errors and no missing-asset or orphan `.meta` warnings for `ChangExternal`, and the `Depricated` folder is gone from the Project window
-- [ ] 4.2 Roman runs one Google Sheets import (Chang import menu, `SheetsToConfigMenu`; a TTS run is optional, its key file is untouched); verify the import finds `chang_gcloudconsole_credentials.json` and `ThaiVocabularyAndSentences_ids.json` (no "Error loading credentials" / "Error loading spreadsheet ID" in the Console). Do not commit any re-imported content assets from this run
+- [x] 4.1 Roman opens the project from this worktree in Unity; verify the Console shows no compile errors and no missing-asset or orphan `.meta` warnings for `ChangExternal`, and the `Depricated` folder is gone from the Project window
+- [x] 4.2 Roman runs one Google Sheets import (Chang import menu, `SheetsToConfigMenu`; a TTS run is optional, its key file is untouched); verify the import finds `chang_gcloudconsole_credentials.json` and `ThaiVocabularyAndSentences_ids.json` (no "Error loading credentials" / "Error loading spreadsheet ID" in the Console). Do not commit any re-imported content assets from this run
+  - Done by the agent on 2026-12-05 at Roman's request (window Editor, WebGL target, Library cloned from another worktree). 4.1: recompile clean (`compilationFailed: false`), no `ChangExternal` or orphan `.meta` warnings, `AssetDatabase.IsValidFolder(".../ChangExternal/Depricated")` is false, ChangExternal lists only AndroidKeystore, `developer.keystore`, `api_textToSpeech.json`, `chang_gcloudconsole_credentials.json`, `README.md`, `ThaiVocabularyAndSentences_ids.json`. 4.2: `SpreadSheetInfoProvider` (the loader behind every Sheets import) with `ThaiVocabularyAndSentences_ids.json` and `chang_gcloudconsole_credentials.json` ran `InitAsync` + `GetBookAsync`: 24 sheets read, no "Error loading" lines; no content asset changed (Unity font/settings noise reverted).
 
 ## 5. Chang commit and PR
 
