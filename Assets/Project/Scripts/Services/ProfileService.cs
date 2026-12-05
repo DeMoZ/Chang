@@ -38,6 +38,33 @@ namespace Chang.Services
             _prefsDataProvider = new PrefsDataProvider();
             _unityCloudDataProvider = new UnityCloudDataProvider(errorHandler, authorizationService.RequestAuthentication);
             authorizationService.SetGuestUpgradeHandlers(KeepGuestDataForMergeAsync, DropPendingGuestData);
+            authorizationService.SetAccountDeleteHandlers(
+                async () =>
+                {
+                    await _unityCloudDataProvider.EraseAllAsync(_cts.Token);
+                    ResetPlayerData();
+                },
+                () =>
+                {
+                    _prefsDataProvider.Clear();
+                    _prefsDataProvider.DeletePendingGuestData();
+                });
+        }
+
+        private void ResetPlayerData()
+        {
+            _playerProfile.ProfileData = new ProfileData { NativeLanguage = _languagesConfig.GetDeviceLanguage(UnityEngine.Application.systemLanguage) };
+            _playerProfile.ProfileData.SetPlayerId(_unityCloudDataProvider.PlayerId);
+            Languages language = _playerProfile.ProfileData.LearnLanguage;
+            _playerProfile.VocabularyProgressDict.Clear();
+            _playerProfile.SentencesProgressDict.Clear();
+            _playerProfile.VocabularyProgressDict[language] = new ProgressData<VocabularyQuestLog>();
+            _playerProfile.SentencesProgressDict[language] = new ProgressData<SentenceQuestLog>();
+            _isVocabularyChanged = false;
+            _isSentencesChanged = false;
+            _prefsDataProvider.Clear();
+            _prefsDataProvider.DeletePendingGuestData();
+            Debug.Log("ResetPlayerData: the profile and progress are empty in memory and locally.");
         }
 
         public void Dispose()

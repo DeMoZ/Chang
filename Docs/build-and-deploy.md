@@ -79,7 +79,16 @@ Template changes compared to Unity's PWA template:
 - `ServiceWorker.js`: the cache name is unique per build and old caches are deleted; the page (`index.html`, manifest) is network-first; requests to other hosts (CCD catalog and bundles) are not cached by the Service Worker. Unity's original cached every request cache-first and never deleted old caches, so players could keep getting the old page and the old content catalog after a deploy. On install it precaches only the page shell (`TemplateData/style.css`, the mascot), not the build: `Build/*` is cached cache-first the first time the game downloads it after **Play**.
 - `_headers` (Cloudflare Pages): `Content-Encoding: br` for `Build/*.br`, long caching for `Build/*`, `no-cache` for the page, manifest, Service Worker and `version.json`.
 - Build number check, see [Build number check](#build-number-check).
+- `privacy/index.html`: the privacy policy page, see [Privacy policy page](#privacy-policy-page). The start screen has a **Privacy policy** link to it.
 - Page texts and images: title, description, Open Graph / Twitter tags, favicon, PWA icons and the manifest name are KruChaang's, see [Game page texts and images](#game-page-texts-and-images). Unity 6's template has no "not supported on mobile" warning, so nothing to remove there.
+
+#### Privacy policy page
+
+`Assets/WebGLTemplates/ChangPWA/privacy/index.html` is a static, self-contained page (no JavaScript, no external requests). Unity copies it into every build and it is served at `https://<host>/privacy/`; Cloudflare Pages redirects `/privacy` and `/privacy/index.html` to `/privacy/`. `/privacy/#delete` is the account deletion section, used as the deletion URL in store listings.
+
+- Keep template syntax out of the file (`{{{`, `}}}`, `<<<`, `>>>`, lines starting with `#if`/`#else`/`#endif`): Unity's template preprocessor runs over it, and the built file must be identical to the source.
+- The Service Worker serves it network-first like any page, so a deployed update shows at once online.
+- Update the effective date and the data and processors sections whenever the collected data or the services change.
 
 #### Start screen: the build loads after Play
 
