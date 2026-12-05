@@ -1,5 +1,6 @@
 using System.Linq;
 using Chang.GameBook;
+using Chang.Games;
 using Chang.Sentences;
 using Chang.UI;
 using Chang.UI.DesignSystem;
@@ -21,6 +22,7 @@ namespace Chang.Editor.DesignSystem
     {
         private const string GameScene = "Assets/Project/Scenes/Game.unity";
         private const string BootstrapScene = "Assets/Project/Scenes/Bootstrap.unity";
+        private const int MinigameSortingOrder = 100;
 
         [MenuItem("Chang/Design System/Use Views In Scenes", false, 21)]
         public static void Setup()
@@ -67,6 +69,7 @@ namespace Chang.Editor.DesignSystem
             so.FindProperty("bookSentencesScreen").objectReferenceValue = main.GetComponentInChildren<BookSentencesView>(true);
             so.FindProperty("repetitionScreen").objectReferenceValue = main.GetComponentInChildren<RepetitionView>(true);
             so.FindProperty("profileScreen").objectReferenceValue = main.GetComponentInChildren<ProfileView>(true);
+            so.FindProperty("gamesScreen").objectReferenceValue = main.GetComponentInChildren<GamesView>(true);
             so.FindProperty("mascotEditorScreen").objectReferenceValue = main.GetComponentInChildren<MascotEditorView>(true);
 
             // Lesson overlay.
@@ -104,6 +107,31 @@ namespace Chang.Editor.DesignSystem
             so.FindProperty("sentenceSelectWordScreen").objectReferenceValue = Replace<SentenceSelectWordView>(widthLimit, View("SentenceSelectWordView"), false);
 
             DesignViewsBuilder.ConfigureScaler(Root("BackUI").GetComponent<CanvasScaler>());
+
+            // Minigames: the game screen above the lobby, the question panel above it, both below the popups.
+            var minigameCanvas = EnsureCanvas(scene, "MinigameUI", MinigameSortingOrder);
+            var minigameRoot = EnsureChild(minigameCanvas.transform, "MinigameRoot");
+            Stretch(minigameRoot);
+            if (minigameRoot.GetComponent<MinigameRoot>() == null)
+            {
+                minigameRoot.gameObject.AddComponent<MinigameRoot>();
+            }
+
+            so.FindProperty("minigameRoot").objectReferenceValue = minigameRoot.GetComponent<MinigameRoot>();
+
+            var questionCanvas = EnsureCanvas(scene, "QuestionUI", MinigameSortingOrder + 1);
+            so.FindProperty("questionPanelScreen").objectReferenceValue = Replace<QuestionPanelView>(questionCanvas.transform, View("QuestionPanelView"));
+
+            var gamesAudio = scene.GetRootGameObjects().FirstOrDefault(r => r.name == "GamesAudio");
+            if (gamesAudio == null)
+            {
+                gamesAudio = new GameObject("GamesAudio", typeof(AudioSource));
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(gamesAudio, scene);
+            }
+
+            var gamesSource = gamesAudio.GetComponent<AudioSource>();
+            gamesSource.playOnAwake = false;
+            so.FindProperty("gamesAudioSource").objectReferenceValue = gamesSource;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             if (oldMain != null)
@@ -113,6 +141,45 @@ namespace Chang.Editor.DesignSystem
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
+        }
+
+        private static Canvas EnsureCanvas(UnityEngine.SceneManagement.Scene scene, string name, int sortingOrder)
+        {
+            var go = scene.GetRootGameObjects().FirstOrDefault(r => r.name == name);
+            if (go == null)
+            {
+                go = new GameObject(name, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster))
+                {
+                    layer = LayerMask.NameToLayer("UI")
+                };
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go, scene);
+            }
+
+            var canvas = go.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = sortingOrder;
+            DesignViewsBuilder.ConfigureScaler(go.GetComponent<CanvasScaler>());
+            return canvas;
+        }
+
+        private static RectTransform EnsureChild(Transform parent, string name)
+        {
+            var child = parent.Find(name);
+            if (child == null)
+            {
+                var go = new GameObject(name, typeof(RectTransform)) { layer = LayerMask.NameToLayer("UI") };
+                go.transform.SetParent(parent, false);
+                child = go.transform;
+            }
+
+            return (RectTransform)child;
+        }
+
+        private static void Stretch(RectTransform rt)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
         }
 
         /// <summary>Instantiates the view prefab under <paramref name="parent"/> in place of the old view of the same type.</summary>

@@ -15,6 +15,7 @@ namespace Chang
         [SerializeField] private MainUiView mainUiScreen;
         [SerializeField] private RepetitionView repetitionScreen;
         [SerializeField] private ProfileView profileScreen;
+        [SerializeField] private GamesView gamesScreen;
         [SerializeField] private MascotEditorView mascotEditorScreen;
         [SerializeField] private BookVocabularyView bookVocabularyScreen;
         [SerializeField] private Sentences.BookSentencesView bookSentencesScreen;
@@ -31,6 +32,9 @@ namespace Chang
 
         [Space, SerializeField] private AudioSource pagesAudioSource;
         [SerializeField] private AudioSource gamesAudioSource;
+
+        [Space, SerializeField] private MinigameRoot minigameRoot;
+        [SerializeField] private QuestionPanelView questionPanelScreen;
 
         public override void InstallBindings()
         {
@@ -74,6 +78,9 @@ namespace Chang
             Container.BindInstance(pagesContainer).AsSingle();
             Container.BindInstance(playResultScreen).AsSingle();
             Container.BindInstance(profileScreen).AsSingle();
+            Container.BindInstance(gamesScreen).AsSingle();
+            Container.BindInstance(minigameRoot).AsSingle();
+            Container.BindInstance(questionPanelScreen).AsSingle();
             Container.BindInstance(mascotEditorScreen).AsSingle();
             
             Container.BindInstance(demonstrationScreen).AsSingle();
