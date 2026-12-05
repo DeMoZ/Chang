@@ -114,6 +114,8 @@ The views are built by **Chang → Design System → Build Views** (`DesignViews
 
 **Use Views In Scenes** (`DesignViewsSceneSetup`) put the views into `Game.unity` and `Bootstrap.unity` and rewired `GameInstaller` and `PopupManager`. It was a one-time step; the scenes reference the view prefabs, so rebuilding the views needs no scene changes. **Use Login View In Bootstrap** did the same for the login (`ProjectInstaller` finds the `LogInView` in the scene).
 
+The import disables (does not delete) a nested component copy that the design moved or removed, and the builder's `Q` paths find hidden objects too. A builder path must therefore follow the design's current hierarchy: the Account card's Close moved from `Header` to the card root, and the view kept wiring the hidden copy, so the visible X did nothing (#136).
+
 ### Screen data
 
 | Where | Shows | Source |
@@ -175,6 +177,10 @@ The design shows these, the game has no data or logic for them yet (step 3). The
 - Word detail sheet (#85), dialogues (#88), alphabet (#89).
 - The "Chang" chip in the mascot editor is static: the mascot is the player, it has no own name. Texts of the mascot editor are English · Thai from the design, without localization keys.
 - The lesson number on the result screen ("Lesson complete" is shown).
+
+## Tests
+
+EditMode tests live in `Assets/Project/Tests/EditMode` (`Chang.Tests.EditMode`). The game code has no asmdef, so the tests read the generated view prefabs through `SerializedObject`. Run them with `unity test <project> --mode EditMode` or in Window → General → Test Runner. `LoginViewPrefabTests` checks the account-view buttons after a rebuild.
 
 ## Fonts
 
