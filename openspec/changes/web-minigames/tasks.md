@@ -1,0 +1,95 @@
+# Tasks
+
+Tasks marked **(owner)** are Roman's steps (accounts, purchases, dashboards); the executor writes down exactly what to click and checks the result. Tasks marked **(platform)**, **(sdk)** or **(myth-army)** are done in that repo's own session and change; in this change they are ticked when their check passes from Chang's side. Sections 1–5 are the spike; section 5 ends with the owner's gate before section 6 starts.
+
+## 1. Platform bootstrap and dev backend (spike)
+
+- [ ] 1.1 Create the private repo `DeMoZ/KruChaangPlatform` (`gh repo create`), clone it to `~/Git/KruChaangPlatform`, and start a new Orca session there with a brief: `openspec init --tools none`, change `platform-v0` seeded with design.md Part B (D2, D3, D4 contracts, D8, D10, D11) and copies of the specs `games-protocol`, `backend-identity`, `player-data-api`, `entitlements`, `learning-rules`, `platform-operations`; its tasks put the spike endpoints first. Verify: `gh repo view DeMoZ/KruChaangPlatform` shows it private and `openspec list` in the clone shows `platform-v0`.
+- [ ] 1.2 **(owner)** Create the VM (provider per design.md Open Questions) following the platform's `docs/OPERATIONS.md` draft, add DNS `dev-api` (proxied) in zone `kruchaang.win`, and put the dev secrets into the GitHub environment `dev`. Verify: `ssh` to the VM works by the documented alias and the platform's `deploy-dev.yml` can reach it.
+- [ ] 1.3 **(platform)** Dev stack live with `/health`, `/v1/me`, `/v1/games` (dev catalog with Myth Army at `https://dev-mytharmy.kruchaang.win`, `webLaunchMode: iframe`) and `GET /v1/me/progress/{lang}`, plus the first `contracts/` schemas (catalog, protocol 1, content base) tagged `contracts-v1.0.0`. Verify from this machine: `curl -s -o /dev/null -w '%{http_code}' https://dev-api.kruchaang.win/health` prints 200, `/v1/me` without a token returns 401, and `/v1/games` returns the Myth Army entry.
+
+## 2. Myth Army on dev-mytharmy (spike)
+
+- [ ] 2.1 **(sdk)** Start a session in `~/Git/ChangGamesSdk` with change `games-sdk-v1` seeded from design.md Part C; its first tasks deliver `HostBridge` (protocol 1 over `postMessage` and the UniWebView channel, `IsHosted`, 5 s wait) and a minimal `BackendClient` (`/v1/me`, progress read). Verify: the SDK's tests for `HostBridge` message parsing pass in its CI and a `v1.0.0-spike` tag exists.
+- [ ] 2.2 **(owner)** Cloudflare: create Pages project `mytharmy` (Direct Upload, production branch `main`), custom domain `dev-mytharmy.kruchaang.win` for branch `dev` (CNAME to `dev.mytharmy.pages.dev`, proxied), add the host to the Access app "KruChaang dev & staging". Verify: `https://dev-mytharmy.kruchaang.win` asks for the Access email code.
+- [ ] 2.3 **(myth-army)** Start a session in `~/Git/MythArmy` with change `myth-army-web` seeded from design.md Part D; its first tasks: WebGL build of the current game with the SDK spike tag, hosted start (`ready` → `launch` → show the player id and the number of Thai word logs from the backend on a debug label, `auth.refresh` once, visible exit control → `exit`), `_headers` (`Referrer-Policy: no-referrer`, `frame-ancestors` the Chang hosts), deployed to branch `dev`. Verify: opening `https://dev-mytharmy.kruchaang.win/#host=chang&v=1` without a host shows the game's "no host" state after 5 s.
+
+## 3. Chang host for the spike
+
+- [ ] 3.1 Add `BackendUrl` and `ContentUrl` to `AppEnvironment` (dev → `dev-api`, staging/production → `api`; `https://content.kruchaang.win/<env>/`) and an EditMode test in `Assets/Project/Tests/Editor/` (no asmdef, so it compiles into `Assembly-CSharp-Editor` and sees Chang's code) for each environment. Verify: the Test Runner lists it under `Assembly-CSharp-Editor` and it passes.
+- [ ] 3.2 Add `Services/Backend/BackendClient` (bound in `ProjectInstaller`): JSON over `UnityWebRequest`, bearer Unity access token, 3 retries on 429/5xx honouring `Retry-After`, 401 → `AuthorizationService.RequestAuthentication`, logs only method, path and status. Verify: in the Editor with **Chang/Environment → Dev**, a debug menu item **Chang/Games/Check backend** prints the player id from `/v1/me`.
+- [ ] 3.3 Add `Game/Games/Contracts/` with `Chang.Games.Contracts.asmdef`: protocol 1 message types, `GameBridge` (envelope parse/serialize, request ids and replies, unknown types ignored, error replies) and `IGameSurface`; EditMode tests (`Chang.Games.Contracts.Tests`) for parsing, unknown types, reply matching and the `launch` payload shape against `contracts/protocol.schema.json` of the platform tag `contracts-v1.0.0` (copied into the test folder). Verify: the tests pass.
+- [ ] 3.4 Add `Plugins/WebGL/ChangGameFrame.jslib`, `IframeGameSurface` and `NavigateGameSurface`: full-viewport iframe (`allow="autoplay; fullscreen"`, `referrerpolicy="no-referrer"`), `postMessage` to the exact game origin, incoming checked by `event.origin` and `event.source`, removal on close; navigate mode with the fragment (`host`, `v`, `token`, `env`, `return`) and Chang's `#games` / `#game=<id>` return handling in `index.html` of `ChangPWA` (auto-start, open the Games tab or reopen the game). Detect Telegram by `tgWebAppPlatform` in the start URL for `platform: telegram`. Verify: in a local WebGL Development build served on `localhost`, a test page served on another port receives `launch` and its `exit` closes the frame; a message posted from a third origin is ignored (browser console shows no handling).
+- [ ] 3.5 Add `HostPause` (time scale 0, audio paused, target frame rate 5, restored on close) and `GameLaunchController` + `MinigameState` (`StateType.Minigame` appended): surface by platform, 20 s ready timeout with the error popup, token in `launch` and `auth.token` (refreshed first when under 5 minutes left), `exit` → `ProfileService` reload hook (no-op until §6) → Lobby on the Games tab. Verify: in the local WebGL build, opening the test page pauses Chang's music and the lesson timer; exit restores them; a page that never sends `ready` closes after 20 s with the error popup.
+- [ ] 3.6 Port the Games tab from `origin/DeMoZ/army-quiz-ui` (Penpot five-tab `TabBar`, Games screen and card, `GamesController`, `GamesView`, `GameCardItem`, `MainTabType.Games` appended, `MainUiView`, `LobbyController`, `LobbyState`, `DesignViewsBuilder.Screens.cs` changes) without the question panel, save slots, entitlements or catalog assets; feed it from a new `GamesCatalogClient` (`GET /v1/games`, 60 s cache, platform and protocol filter, last catalog kept on error with Retry). Verify: on `dev` in the Editor the Games tab shows the Myth Army card with its icon and title; with the network off it shows the error with Retry; an EditMode test covers the platform and protocol filter.
+- [ ] 3.7 Add the `Lobby` sheet rows for `Lobby.Tab.Games`, `Games.LoadFailed`, `Games.CatalogError`, `Games.Retry` (English, Russian, Thai) to this task's notes for the owner, who adds them to the sheet; then **Download Sheets**. Verify: the Games tab label and the error texts are localized in the Editor after the download (no CSV edited by hand).
+- [ ] 3.8 **(owner)** Buy UniWebView 6 (one seat) and import it into a new private repo `DeMoZ/ChangUniWebView` (created by the executor). The executor adds it as submodule `Assets/ThirdParty/UniWebView` with the asmdef `Chang.UniWebView` containing `WebViewGameSurface` (full screen, Channel Messaging in, `EvaluateJavaScript` out, Back offered to the game as `exit`, `[Preserve]` + `link.xml`) and binds it in `GameInstaller` by type name when present. Verify: a dev Android APK (**Chang/Build/Android APK (dev)**) opens Myth Army full screen, Back exits to the Games tab; a clone without the submodule still builds WebGL (checked by temporarily deinitializing the submodule in a scratch clone).
+
+## 4. Content export (spike part, finished here)
+
+- [ ] 4.1 **(owner)** Cloudflare R2: create bucket `kruchaang-content`, custom domain `content.kruchaang.win`, CORS GET for the Chang and game origins, and an S3 API token limited to that bucket; store the token in `ChangExternal` under the names the executor gives (never pasted into chat). Verify: `https://content.kruchaang.win/` answers (404 for a missing key, not a DNS error).
+- [ ] 4.2 Add `Editor/Content/GamesContentExport.cs` (**Chang/Content/Export for games**): `base.json` per design.md D7 from the four book configs and the localization CSVs (read only), media copied at their Addressables paths, `contentVersion` hash; and `contracts/content-base.schema.json` validation in an EditMode test on the exported file. Verify: the export of the current Thai content passes the schema test, and every `media` path in it exists in the output folder.
+- [ ] 4.3 Add **Chang/Content/Publish games content to dev** (rclone upload of the version folder, skip existing files, then `dev/manifest.json` with `no-cache`; version files `immutable`), reading the R2 token from `ChangExternal` by name. Verify: `curl -s https://content.kruchaang.win/dev/manifest.json` shows the exported `contentVersion`, and one word sound URL from `base.json` downloads.
+
+## 5. Spike checks and the owner's gate
+
+- [ ] 5.1 Deploy Chang dev (**Chang/Build/WebGL Development**, `npx wrangler pages deploy … --branch dev`, given as a command block for the owner) and run the matrix: `dev.kruchaang.win` on desktop Chrome, Android Chrome, iPhone Safari; Chang in Telegram on iOS, Android and Telegram Web; the dev Android APK. For each: Myth Army opens, shows the same player id as Chang, `auth.refresh` works, exit returns, Access did not block the iframe; tab memory with both engines (Safari Web Inspector / Chrome task manager), load time, 10 minutes of play on the iPhone. Verify: results table written to `Docs/games.md` → "Spike results".
+- [ ] 5.2 Repeat the iPhone and Telegram iOS runs with `webLaunchMode: navigate` (dev catalog change in the platform repo). Verify: results added to the same table.
+- [ ] 5.3 **(owner)** Gate: choose Myth Army's `webLaunchMode` per platform (or for all), and whether dev game sites stay behind Access (design.md R2). Verify: the decisions are recorded in `Docs/games.md` and in the dev catalog; sections 6–12 start only after this.
+
+## 6. Player data through the backend
+
+- [ ] 6.1 **(platform)** Profile and progress write endpoints with the writer merge, game saves, `DELETE /v1/me`, limits (spec `player-data-api`) deployed to dev. Verify: the platform's API tests pass in CI and `curl` with a dev token round-trips a profile on `dev-api`.
+- [ ] 6.2 Track changed keys per language and kind in `ProfileService` since the last successful backend save, persisted in PlayerPrefs `PendingSyncKeys`; EditMode tests for marking and clearing. Verify: tests pass.
+- [ ] 6.3 Add `BackendDataProvider` (profile get/put, progress get, changed-log post) and switch `ProfileService` to it; remove `UnityCloudDataProvider` and every Cloud Save call; load = per-key writer merge of backend and local (design.md D3, an EditMode test with a few hand-made cases until §7 adds the vectors), then post the keys where local is newer. Verify: on dev, answers on WebGL appear on the dev Android APK with the same Google account; with the network off answers keep working and reach the backend after reconnecting (checked with `GET /v1/me/progress/Thai`).
+- [ ] 6.4 Guest switch to an existing account saves the merged data through the backend (`PlayerDataMerge` unchanged, merged logs posted, profile put). Verify: a dev guest with progress logs in to an account with progress; the backend then holds the account's logs plus the guest-only words.
+- [ ] 6.5 `GameLaunchController` calls `ProfileService.ReloadProgressAsync` after a game closes. Verify: a word answered in Myth Army (dev, once the game writes answers, §11) shows its new mark in Chang's book without restarting.
+- [ ] 6.6 Update `Docs/save-and-auth.md` (backend store, sync, offline keys, merge rules, Cloud Save retired, standalone game sign-in, token handoff) and `Docs/architecture.md` (BackendClient, providers). Verify: every class and menu named in the pages exists (grep).
+
+## 7. Learning-rules vectors
+
+- [ ] 7.1 **(platform)** Vectors and schema (design.md D8) released as tag `vectors-v1.0.0`, with the backend's writer merge passing them. Verify: the tag exists and the platform CI is green on it.
+- [ ] 7.2 Add `Tools/LearningVectors/fetch.sh <tag>` (downloads into `Assets/Project/Tests/Editor/LearningVectors/`, writes `VERSION`) and fetch `vectors-v1.0.0`. Verify: the files and `VERSION` are present and committed.
+- [ ] 7.3 NUnit tests in `Assets/Project/Tests/Editor/` running every case of `mark-update`, `log-append`, `writer-merge`, `guest-merge`, `sentence-hidden-words`, `sentence-check` against Chang's code; where a rule is buried in a state class, pull it into a static method in the same file without changing behaviour. Verify: all cases pass in the Test Runner; a lesson on dev still behaves as before (one word lesson and one sentence lesson played by hand).
+- [ ] 7.4 Update `Docs/learning-logic.md`: the vectors are the reference, how to update the pinned tag. Verify: the doc names the fetch script and the tag file.
+
+## 8. Account deletion through the backend
+
+- [ ] 8.1 Replace the Cloud Save erase in the deletion path with `DELETE /v1/me` before `DeleteAccountAsync`, keeping the failure handling (spec `player-account-deletion`). Verify on dev: a Google account and a guest each delete themselves and `GET /v1/me/progress/Thai` with a new token for a new player shows nothing old; with the network off the account survives and the error shows.
+- [ ] 8.2 Update the privacy policy page (`WebGLTemplates/ChangPWA/privacy/index.html`): data stored on KruChaang's own server (host provider, region), Cloudflare R2 for content, games reading the same account, effective date; keep the page rules of the `privacy-policy` spec. Verify: the page builds unchanged by Unity's template preprocessor (built file identical to the source) and lists the new processors.
+- [ ] 8.3 **(owner)** Unity Dashboard: clear the leftover Cloud Save data of `dev` and `staging` (Player Management). Verify: Cloud Save shows no player data in those environments.
+
+## 9. Purchases and sign-in requests from games
+
+- [ ] 9.1 **(platform)** Entitlement ledger, `GET /v1/me/entitlements`, dev grant and revoke on dev only (spec `entitlements`). Verify: on `dev-api` the grant lists `mytharmy.full`; the same path on production returns 404.
+- [ ] 9.2 Add `GamePurchaseRouter`: guest → `signin-needed`; `dev` env → dev grant → `success`; otherwise `not-available`. EditMode tests for the three branches with a fake backend. Verify: tests pass; on dev a signed-in tester buys inside Myth Army and the game unlocks.
+- [ ] 9.3 Handle `signin.request`: close the game, open the Profile tab with the guest card (port the explicit guest flag of `LobbyController.ReturnToTab` from `origin/army-quiz-minigame`). Verify: a dev guest tapping buy in Myth Army ends on the guest card.
+
+## 10. Content promotion with Chang's content
+
+- [ ] 10.1 Make **Chang/Content/Promote dev to staging** and **Promote staging to production (live)** also copy the R2 manifest (and version folder) to the next prefix; failures stop the menu with a clear error. Verify: after promoting on a test version, `staging/manifest.json` names the dev version and the old version folder still exists.
+- [ ] 10.2 Update `Docs/content-pipeline.md` (export for games, R2 layout, versions) and `Docs/build-and-deploy.md` (backend and content URLs per environment, release flow including the games content, the UniWebView submodule, Pages project `mytharmy`). Verify: every menu item named exists in code (grep).
+
+## 11. Platform, SDK and game to production
+
+- [ ] 11.1 **(platform)** Production stack, `promote.yml`, nightly backups to R2 and one tested restore into dev (spec `platform-operations`); `docs/SETUP.md` checked by following it on a second computer or a clean user account. Verify: `https://api.kruchaang.win/health` returns 200 and the restore runbook entry has a date.
+- [ ] 11.2 **(sdk)** `games-sdk-v1` complete (PlayerSession, BackendClient, ContentClient, LearningRules passing `vectors-v1.0.0`, FakeHost), tagged `v1.0.0`. Verify: the tag exists and its CI is green.
+- [ ] 11.3 **(myth-army)** `myth-army-web` complete: own login when not hosted, question panel on the content base, answers and saves through the backend, paywall on entitlements, deployed to `dev-mytharmy` and promoted to `mytharmy.kruchaang.win`; Google OAuth client origins added (owner). Verify: opening `https://mytharmy.kruchaang.win` in a private window shows its login, and signing in with the owner's Google account shows the same Thai progress as Chang production.
+- [ ] 11.4 **(platform)** Production catalog with Myth Army (`url` `https://mytharmy.kruchaang.win`, the gate's launch mode), promoted. Verify: `curl https://api.kruchaang.win/v1/games` lists it.
+
+## 12. Docs and decision record
+
+- [ ] 12.1 Write `Docs/games.md` (architecture, catalog, protocol summary linking the platform contracts, launch per platform, token handoff, UniWebView submodule, content export, how to add a game, spike results) and add it to `Docs/README.md`. Verify: the page's links resolve (relative links checked with a grep for the target files).
+- [ ] 12.2 Write ADR `Docs/decisions/0002-web-minigames.md` (supersedes the UPM-package plan of `army-quiz-minigame`); update `Docs/ui-design-system.md` (five tabs, Games screen and card) and `Docs/glossary.md` (catalog, host, surface, content version, launch mode). Verify: ADR follows `0000-template.md` sections.
+
+## 13. Integration checks
+
+- [ ] 13.1 Local WebGL build (**Chang/Build/WebGL Release**) served locally against dev: start screen, sign-in, lessons, Games tab, Myth Army open/exit, progress shared both ways. Verify: checklist in the PR description with each item ticked.
+- [ ] 13.2 Staging deploy (owner runs the command block) with content promoted to staging: Games tab shows production games, Myth Army runs with staging data (not production's), account deletion works. Verify: checklist in the PR description; `GET /v1/me` with the staging token reports `env: staging`.
+- [ ] 13.3 Dev Android APK and Chang in Telegram (iOS, Android) on staging: open, play, exit, progress shared. Verify: results added to `Docs/games.md`.
+
+## Workflow follow-up
+
+- Before archive, delete `specs/games-protocol`, `specs/backend-identity`, `specs/player-data-api`, `specs/entitlements`, `specs/learning-rules`, `specs/platform-operations` from this change (they live in KruChaangPlatform's OpenSpec), so Chang's specs get only `games-tab`, `game-launch`, `player-data-sync`, `games-content-export` and the `player-account-deletion` delta.
+- Production release of Chang with the Games tab follows the normal release flow (owner's command blocks).
+- Follow-up changes: `games-purchases-android`, `games-purchases-web`, `games-purchases-telegram`, iOS release with IAP and guideline 4.7 items, TS learning package with the first TS game.
