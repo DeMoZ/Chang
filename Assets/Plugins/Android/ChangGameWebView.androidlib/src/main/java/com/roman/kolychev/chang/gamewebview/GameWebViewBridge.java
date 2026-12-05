@@ -21,13 +21,10 @@ import androidx.webkit.WebViewFeature;
 
 import java.lang.reflect.Method;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
-/**
- * Chang: full-screen WebView for minigames, called from C# (AndroidWebViewGameSurface.cs).
- * The JS object "changHost" exists only on the game's origin. Messages go to C# by UnityPlayer.UnitySendMessage,
- * to the game by the reply proxy saved from the game's first message. Message contents are never logged.
- */
 public final class GameWebViewBridge {
     private static final String TAG = "ChangGameWebView";
     private static final String JS_OBJECT = "changHost";
@@ -40,16 +37,28 @@ public final class GameWebViewBridge {
     private static JavaScriptReplyProxy replyProxy;
     private static String receiver;
     private static String gameOrigin;
+    private static final Set<String> allowedOrigins = new HashSet<>();
 
     private GameWebViewBridge() {
     }
 
-    public static void open(final Activity activity, final String url, final String origin, final String objectName) {
+    public static void open(final Activity activity, final String url, final String origin, final String objectName,
+            final String extraOrigins) {
         activity.runOnUiThread(() -> {
             try {
                 closeOnUiThread();
                 receiver = objectName;
                 gameOrigin = origin.toLowerCase(Locale.ROOT);
+                allowedOrigins.clear();
+                allowedOrigins.add(gameOrigin);
+                if (extraOrigins != null) {
+                    for (String extra : extraOrigins.split(",")) {
+                        String trimmed = extra.trim().toLowerCase(Locale.ROOT);
+                        if (!trimmed.isEmpty()) {
+                            allowedOrigins.add(trimmed);
+                        }
+                    }
+                }
 
                 if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
                     Log.e(TAG, "WEB_MESSAGE_LISTENER is not supported by this WebView");
@@ -72,7 +81,7 @@ public final class GameWebViewBridge {
                 view.setWebViewClient(new WebViewClient() {
                     @Override
                     public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
-                        if (!request.isForMainFrame() || isGameOrigin(request.getUrl())) {
+                        if (!request.isForMainFrame() || isAllowedOrigin(request.getUrl())) {
                             return false;
                         }
 
@@ -102,7 +111,7 @@ public final class GameWebViewBridge {
 
                 WebViewCompat.addWebMessageListener(view, JS_OBJECT, Collections.singleton(gameOrigin),
                         (WebView v, WebMessageCompat message, Uri sourceOrigin, boolean isMainFrame, JavaScriptReplyProxy proxy) -> {
-                            if (!isMainFrame || message.getData() == null) {
+                            if (!isMainFrame || message.getType() != WebMessageCompat.TYPE_STRING || message.getData() == null) {
                                 return;
                             }
 
@@ -145,7 +154,10 @@ public final class GameWebViewBridge {
     }
 
     public static void close(final Activity activity) {
-        activity.runOnUiThread(GameWebViewBridge::closeOnUiThread);
+        activity.runOnUiThread(() -> {
+            closeOnUiThread();
+            receiver = null;
+        });
     }
 
     private static void closeOnUiThread() {
@@ -167,13 +179,13 @@ public final class GameWebViewBridge {
         }
     }
 
-    private static boolean isGameOrigin(Uri uri) {
+    private static boolean isAllowedOrigin(Uri uri) {
         if (uri.getScheme() == null || uri.getEncodedAuthority() == null) {
             return false;
         }
 
         String origin = uri.getScheme() + "://" + uri.getEncodedAuthority();
-        return origin.toLowerCase(Locale.ROOT).equals(gameOrigin);
+        return allowedOrigins.contains(origin.toLowerCase(Locale.ROOT));
     }
 
     private static void openExternal(Activity activity, Uri uri) {

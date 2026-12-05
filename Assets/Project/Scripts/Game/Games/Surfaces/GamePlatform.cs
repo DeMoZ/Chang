@@ -17,9 +17,17 @@ namespace Chang.Games.Surfaces
 
         [DllImport("__Internal")]
         private static extern string ChangGameFrame_GetPageUrl();
+
+        [DllImport("__Internal")]
+        private static extern float ChangGameFrame_GetDevicePixelRatio();
+
+        [DllImport("__Internal")]
+        private static extern int ChangGameFrame_IsTelegramStored();
 #else
         private static string ChangGameFrame_GetStartHash() => "";
         private static string ChangGameFrame_GetPageUrl() => "";
+        private static float ChangGameFrame_GetDevicePixelRatio() => 1f;
+        private static int ChangGameFrame_IsTelegramStored() => 0;
 #endif
 
         public static string Detect()
@@ -27,7 +35,7 @@ namespace Chang.Games.Surfaces
             switch (Application.platform)
             {
                 case RuntimePlatform.WebGLPlayer:
-                    return IsTelegramHash(ChangGameFrame_GetStartHash()) ? Telegram : WebGL;
+                    return IsTelegramHash(ChangGameFrame_GetStartHash()) || ChangGameFrame_IsTelegramStored() == 1 ? Telegram : WebGL;
                 case RuntimePlatform.Android:
                     return Android;
                 case RuntimePlatform.IPhonePlayer:
@@ -47,6 +55,8 @@ namespace Chang.Games.Surfaces
         }
 
         public static string GetPageUrl() => ChangGameFrame_GetPageUrl();
+
+        public static float GetDevicePixelRatio() => ChangGameFrame_GetDevicePixelRatio();
 
         public static bool IsTelegramHash(string hash)
         {

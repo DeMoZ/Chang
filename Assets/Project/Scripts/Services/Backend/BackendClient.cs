@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Text;
 using Chang.Resources;
 using Cysharp.Threading.Tasks;
@@ -36,6 +37,7 @@ namespace Chang.Services.Backend
         private const int MaxRetries = 3;
         private const float DefaultBackoffSeconds = 1f;
         private const float MaxRetryAfterSeconds = 30f;
+        private const int TimeoutSeconds = 15;
 
         private readonly AuthorizationService _authorizationService;
 
@@ -47,7 +49,8 @@ namespace Chang.Services.Backend
 
         public UniTask<BackendResult<BackendMe>> GetMeAsync() => GetAsync<BackendMe>("/v1/me");
 
-        public UniTask<BackendResult<T>> GetAsync<T>(string path) => SendAsync<T>(UnityWebRequest.kHttpVerbGET, path, null);
+        public UniTask<BackendResult<T>> GetAsync<T>(string path, bool authorized = true) =>
+            SendAsync<T>(UnityWebRequest.kHttpVerbGET, path, null, authorized);
 
         public UniTask<BackendResult<T>> PutAsync<T>(string path, object body) => SendAsync<T>(UnityWebRequest.kHttpVerbPUT, path, body);
 
@@ -55,7 +58,7 @@ namespace Chang.Services.Backend
 
         public UniTask<BackendResult<T>> DeleteAsync<T>(string path) => SendAsync<T>(UnityWebRequest.kHttpVerbDELETE, path, null);
 
-        public async UniTask<BackendResult<T>> SendAsync<T>(string method, string path, object body)
+        public async UniTask<BackendResult<T>> SendAsync<T>(string method, string path, object body, bool authorized = true)
         {
             string url = $"{AppEnvironment.BackendUrl}{path}";
             byte[] payload = body != null ? Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(body)) : null;
@@ -65,6 +68,7 @@ namespace Chang.Services.Backend
                 using var request = new UnityWebRequest(url, method)
                 {
                     downloadHandler = new DownloadHandlerBuffer(),
+                    timeout = TimeoutSeconds,
                 };
 
                 if (payload != null)
@@ -73,10 +77,13 @@ namespace Chang.Services.Backend
                 }
 
                 request.SetRequestHeader("Accept", "application/json");
-                string token = AuthenticationService.Instance.AccessToken;
-                if (!string.IsNullOrEmpty(token))
+                if (authorized)
                 {
-                    request.SetRequestHeader("Authorization", $"Bearer {token}");
+                    string token = AuthenticationService.Instance.AccessToken;
+                    if (!string.IsNullOrEmpty(token))
+                    {
+                        request.SetRequestHeader("Authorization", $"Bearer {token}");
+                    }
                 }
 
                 try
@@ -88,16 +95,16 @@ namespace Chang.Services.Backend
                 }
 
                 long status = request.responseCode;
-                Debug.Log($"{nameof(BackendClient)}: {method} {path} -> {status}");
+                Debug.Log($"[{nameof(BackendClient)}] [{nameof(SendAsync)}] {method} {path} -> {status}");
 
                 bool isRetryable = status == 429 || status >= 500;
                 if (isRetryable && attempt < MaxRetries)
                 {
-                    await UniTask.Delay(TimeSpan.FromSeconds(GetRetryDelay(request, attempt)));
+                    await UniTask.Delay(TimeSpan.FromSeconds(GetRetryDelay(request, attempt)), DelayType.Realtime);
                     continue;
                 }
 
-                if (status == 401)
+                if (status == 401 && authorized)
                 {
                     _authorizationService.RequestAuthentication();
                 }
@@ -109,7 +116,7 @@ namespace Chang.Services.Backend
         private static float GetRetryDelay(UnityWebRequest request, int attempt)
         {
             string header = request.GetResponseHeader("Retry-After");
-            if (float.TryParse(header, out float seconds) && seconds >= 0)
+            if (float.TryParse(header, NumberStyles.Float, CultureInfo.InvariantCulture, out float seconds) && seconds >= 0)
             {
                 return Math.Min(seconds, MaxRetryAfterSeconds);
             }

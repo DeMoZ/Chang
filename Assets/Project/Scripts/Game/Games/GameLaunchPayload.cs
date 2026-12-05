@@ -1,4 +1,5 @@
 using Chang.Games.Contracts;
+using Chang.Games.Surfaces;
 using UnityEngine;
 
 namespace Chang.Games
@@ -37,7 +38,17 @@ namespace Chang.Games
 
         public static SafeAreaPayload CurrentSafeArea()
         {
-            float scale = Screen.dpi > 0f ? Screen.dpi / 96f : 1f;
+            float scale = 1f;
+            switch (Application.platform)
+            {
+                case RuntimePlatform.Android:
+                    scale = Screen.dpi > 0f ? Screen.dpi / 160f : 1f;
+                    break;
+                case RuntimePlatform.WebGLPlayer:
+                    scale = GamePlatform.GetDevicePixelRatio();
+                    break;
+            }
+
             return ToSafeArea(Screen.safeArea, Screen.width, Screen.height, scale);
         }
     }

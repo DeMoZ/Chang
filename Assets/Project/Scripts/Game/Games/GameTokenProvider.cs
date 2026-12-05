@@ -7,7 +7,7 @@ namespace Chang.Games
 {
     public class GameTokenProvider
     {
-        private const float WaitForSdkRefreshSeconds = 10f;
+        private const float WaitForSdkRefreshSeconds = 3f;
         private const int PollMilliseconds = 500;
 
         public async UniTask<string> GetFreshTokenAsync()

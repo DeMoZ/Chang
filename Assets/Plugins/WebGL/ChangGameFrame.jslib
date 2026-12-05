@@ -3,11 +3,16 @@ var ChangGameFrameLib = {
     frame: null,
     origin: null,
     listener: null,
+    visibilityListener: null,
 
     close: function () {
       var lib = ChangGameFrame;
       if (lib.listener) {
         window.removeEventListener('message', lib.listener);
+      }
+
+      if (lib.visibilityListener) {
+        document.removeEventListener('visibilitychange', lib.visibilityListener);
       }
 
       if (lib.frame && lib.frame.parentNode) {
@@ -17,6 +22,7 @@ var ChangGameFrameLib = {
       lib.frame = null;
       lib.origin = null;
       lib.listener = null;
+      lib.visibilityListener = null;
     },
 
     newString: function (value) {
@@ -66,7 +72,12 @@ var ChangGameFrameLib = {
       }
     };
 
+    lib.visibilityListener = function () {
+      Module.SendMessage(objectName, 'OnVisibilityChanged', document.hidden ? '0' : '1');
+    };
+
     window.addEventListener('message', lib.listener);
+    document.addEventListener('visibilitychange', lib.visibilityListener);
     frame.src = url;
     document.body.appendChild(frame);
     return 1;
@@ -100,7 +111,19 @@ var ChangGameFrameLib = {
 
   ChangGameFrame_GetPageUrl__deps: ['$ChangGameFrame'],
   ChangGameFrame_GetPageUrl: function () {
-    return ChangGameFrame.newString(location.origin + location.pathname);
+    return ChangGameFrame.newString(location.origin + location.pathname + location.search);
+  },
+
+  ChangGameFrame_GetDevicePixelRatio: function () {
+    return window.devicePixelRatio || 1;
+  },
+
+  ChangGameFrame_IsTelegramStored: function () {
+    try {
+      return sessionStorage.getItem('chang-telegram') === '1' ? 1 : 0;
+    } catch (e) {
+      return 0;
+    }
   },
 
   ChangGameFrame_GetStartHash__deps: ['$ChangGameFrame'],

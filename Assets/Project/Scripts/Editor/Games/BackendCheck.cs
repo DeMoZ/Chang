@@ -1,7 +1,7 @@
 using Chang.Services.Backend;
 using UnityEditor;
-using UnityEngine;
 using Zenject;
+using Debug = DMZ.DebugSystem.DMZLogger;
 
 namespace Chang.Editor.Games
 {
@@ -12,7 +12,7 @@ namespace Chang.Editor.Games
         {
             if (!EditorApplication.isPlaying)
             {
-                Debug.Log("Check backend needs Play mode");
+                Debug.Log($"[{nameof(BackendCheck)}] [{nameof(Check)}] Check backend needs Play mode");
                 return;
             }
 
@@ -20,11 +20,11 @@ namespace Chang.Editor.Games
             var result = await client.GetMeAsync();
             if (result.IsSuccess)
             {
-                Debug.Log($"Backend /v1/me: playerId {result.Data.PlayerId}, env {result.Data.Env}, provider {result.Data.SignInProvider}");
+                Debug.Log($"[{nameof(BackendCheck)}] [{nameof(Check)}] Backend /v1/me: playerId {result.Data.PlayerId}, env {result.Data.Env}, provider {result.Data.SignInProvider}");
             }
             else
             {
-                Debug.LogError($"Backend /v1/me failed: {result.StatusCode} {result.Error?.Code} {result.Error?.Message}");
+                Debug.LogError($"[{nameof(BackendCheck)}] [{nameof(Check)}] Backend /v1/me failed: {result.StatusCode} {result.Error?.Code} {result.Error?.Message}");
             }
         }
     }

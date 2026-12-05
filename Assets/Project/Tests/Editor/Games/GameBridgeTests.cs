@@ -254,6 +254,70 @@ namespace Chang.Games.Contracts.Tests
         }
 
         [Test]
+        public void BadPayloadTypes_AreIgnoredWithoutThrowing()
+        {
+            ReadyPayload ready = null;
+            ExitPayload exit = null;
+            _bridge.Ready += p => ready = p;
+            _bridge.ExitRequested += p => exit = p;
+
+            Assert.DoesNotThrow(() => _bridge.Receive("{\"v\":1,\"type\":\"ready\",\"payload\":{\"protocol\":\"one\"}}"));
+            Assert.DoesNotThrow(() => _bridge.Receive("{\"v\":1,\"type\":\"exit\",\"payload\":{\"reason\":{\"a\":1}}}"));
+            Assert.DoesNotThrow(() => _bridge.Receive("{\"v\":1,\"type\":\"exit\",\"payload\":[1,2]}"));
+
+            Assert.IsNotNull(ready);
+            Assert.AreEqual(0, ready.Protocol);
+            Assert.IsNotNull(exit);
+            Assert.IsNull(exit.Reason);
+        }
+
+        [TestCase("{\"v\":99999999999999999999,\"type\":\"ready\"}")]
+        [TestCase("{\"v\":1e400,\"type\":\"ready\"}")]
+        [TestCase("{\"v\":1,\"type\":\"ready\"} trailing")]
+        public void HugeOrMalformedVersion_IsIgnored(string json)
+        {
+            var isReady = false;
+            _bridge.Ready += _ => isReady = true;
+
+            Assert.DoesNotThrow(() => _bridge.Receive(json));
+
+            Assert.IsFalse(isReady);
+            Assert.IsNull(GameBridge.Parse(json));
+        }
+
+        [Test]
+        public void DateLikeId_StaysAString()
+        {
+            string requestId = null;
+            _bridge.AuthRefreshRequested += id => requestId = id;
+
+            _bridge.Receive("{\"v\":1,\"type\":\"auth.refresh\",\"id\":\"2026-12-05T10:00:00Z\"}");
+
+            Assert.AreEqual("2026-12-05T10:00:00Z", requestId);
+        }
+
+        [Test]
+        public void AuthFailure_ReplyIsErrorWithReplyTo()
+        {
+            _bridge.SendError("auth-failed", "The token could not be refreshed", "g7");
+
+            var reply = JObject.Parse(_sent[0]);
+            Assert.AreEqual("error", (string)reply["type"]);
+            Assert.AreEqual("auth-failed", (string)reply["payload"]["code"]);
+            Assert.AreEqual("g7", (string)reply["payload"]["replyTo"]);
+        }
+
+        [Test]
+        public void Back_HasNoPayload()
+        {
+            _bridge.SendBack();
+
+            var reply = JObject.Parse(_sent[0]);
+            Assert.AreEqual("back", (string)reply["type"]);
+            Assert.IsNull(reply["payload"]);
+        }
+
+        [Test]
         public void Logs_NeverContainPayloads()
         {
             _bridge.Receive("{\"v\":1,\"type\":\"purchase.request\",\"id\":\"g\",\"payload\":{\"productId\":\"secret-product\"}}");

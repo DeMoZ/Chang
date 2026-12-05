@@ -61,10 +61,10 @@
 #endif
     </div>
     <script>
-      // Chang: the start URL fragment is read before anything else. Telegram passes tgWebAppData / tgWebAppPlatform in it
-      // (platform detection, ChangGameFrame.jslib); a minigame returns with #games or #game=<id> (navigate mode):
-      // that request is kept for C# (GameReturnRequest.Take), skips the start screen and is removed from the address.
       window.changStartHash = location.hash;
+      try {
+        if (/tgWebApp(Platform|Data)=/.test(location.hash)) sessionStorage.setItem("chang-telegram", "1");
+      } catch (error) { }
       window.changReturnRequest = /^#(games|game=[^&]+)$/.test(location.hash) ? location.hash : "";
       if (window.changReturnRequest) {
         try { history.replaceState(null, "", location.pathname + location.search); } catch (error) { }

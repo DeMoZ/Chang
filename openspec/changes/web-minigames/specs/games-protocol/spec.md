@@ -21,7 +21,7 @@ Every message between host and game SHALL be a JSON object with the protocol ver
 - **THEN** it ignores it and keeps running
 
 ### Requirement: Message types of protocol 1
-Protocol 1 SHALL define: game → host `ready`, `auth.refresh`, `exit`, `purchase.request`, `signin.request`, `error`; host → game `launch`, `auth.token`, `pause`, `resume`, `purchase.result`. A host and a game speaking protocol 1 SHALL work together on every transport (window messages, WebView bridge, navigation fragment).
+Protocol 1 SHALL define: game → host `ready`, `auth.refresh`, `exit`, `purchase.request`, `signin.request`, `error`; host → game `launch`, `auth.token`, `pause`, `resume`, `purchase.result`, `back`. A host and a game speaking protocol 1 SHALL work together on every transport (window messages, WebView bridge, navigation fragment).
 
 #### Scenario: Pause from the host
 - **WHEN** the host sends `pause` (app in background, tab hidden)

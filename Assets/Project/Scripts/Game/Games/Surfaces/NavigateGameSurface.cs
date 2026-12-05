@@ -16,12 +16,12 @@ namespace Chang.Games.Surfaces
         public string Token { get; set; }
         public string Env { get; set; }
         public string ReturnUrl { get; set; }
-        public Action BeforeNavigate { get; set; }
 
         public event Action<string> MessageReceived;
         public event Action BackPressed;
         public event Action Closed;
         public event Action Crashed;
+        public event Action<bool> VisibilityChanged;
 
         public void Open(string url)
         {
@@ -31,7 +31,6 @@ namespace Chang.Games.Surfaces
                 return;
             }
 
-            BeforeNavigate?.Invoke();
             ChangGameFrame_Navigate(GameUrls.BuildNavigateUrl(url, Token, Env, ReturnUrl));
         }
 

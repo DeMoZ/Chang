@@ -3,6 +3,7 @@ using System.Threading;
 using Chang.Games.Contracts;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
+using Debug = DMZ.DebugSystem.DMZLogger;
 
 namespace Chang.Games.Surfaces
 {
@@ -11,6 +12,7 @@ namespace Chang.Games.Surfaces
         private const string ObjectName = "ChangGameWebView";
         private const string BridgeClass = "com.roman.kolychev.chang.gamewebview.GameWebViewBridge";
         private const float BackExitTimeoutSeconds = 2f;
+        private const string ExtraAllowedOrigins = "https://kruchaang.cloudflareaccess.com";
 
         private GameWebViewReceiver _receiver;
         private CancellationTokenSource _backCts;
@@ -19,6 +21,7 @@ namespace Chang.Games.Surfaces
         public event Action BackPressed;
         public event Action Closed;
         public event Action Crashed;
+        public event Action<bool> VisibilityChanged;
 
         public void Open(string url)
         {
@@ -38,7 +41,7 @@ namespace Chang.Games.Surfaces
             _receiver.BackPressed += OnBack;
             _receiver.Crashed += OnCrash;
 
-            if (!CallBridge("open", GameUrls.WithHostMarker(url), origin, ObjectName))
+            if (!CallBridge("open", GameUrls.WithHostMarker(url), origin, ObjectName, ExtraAllowedOrigins))
             {
                 DestroyReceiver();
                 Crashed?.Invoke();
@@ -70,7 +73,7 @@ namespace Chang.Games.Surfaces
             }
 
             _backCts = new CancellationTokenSource();
-            Send(GameBridge.Serialize(GameMessageTypes.Exit, new ExitPayload { Reason = "back" }));
+            Send(GameBridge.Serialize(GameMessageTypes.Back));
             WaitForExitAnswerAsync(_backCts.Token).Forget();
         }
 
@@ -123,7 +126,7 @@ namespace Chang.Games.Surfaces
             }
             catch (Exception e)
             {
-                Debug.LogWarning($"[{nameof(AndroidWebViewGameSurface)}] {method} failed: {e.GetType().Name}");
+                Debug.LogWarning($"[{nameof(AndroidWebViewGameSurface)}] [{nameof(CallBridge)}] {method} failed: {e.GetType().Name}");
                 return false;
             }
 #else

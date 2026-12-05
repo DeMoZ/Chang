@@ -15,6 +15,7 @@ namespace Chang.Games.Contracts
         public const string AuthRefresh = "auth.refresh";
         public const string AuthToken = "auth.token";
         public const string Exit = "exit";
+        public const string Back = "back";
         public const string Pause = "pause";
         public const string Resume = "resume";
         public const string PurchaseRequest = "purchase.request";
@@ -41,7 +42,17 @@ namespace Chang.Games.Contracts
 
         public T GetPayload<T>() where T : class
         {
-            return Payload is JObject ? Payload.ToObject<T>() : null;
+            if (Payload is not JObject)
+                return null;
+
+            try
+            {
+                return Payload.ToObject<T>();
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
         }
     }
 

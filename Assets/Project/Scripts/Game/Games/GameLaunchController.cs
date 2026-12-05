@@ -27,6 +27,7 @@ namespace Chang.Games
         private CancellationTokenSource _cts;
         private Action<MainTabType> _onClosed;
         private bool _isLaunched;
+        private bool _isMuted;
 
         [Inject]
         public GameLaunchController(PopupManager popupManager, ProfileService profileService, GameTokenProvider tokenProvider)
@@ -59,10 +60,7 @@ namespace Chang.Games
             IGameSurface surface = CreateSurface(entry);
             if (surface == null)
             {
-                string message = Application.isEditor
-                    ? LocalizationService.Localize("Games.OpenInBuild", "Games open in WebGL and Android builds")
-                    : LocalizationService.Localize("Games.LoadFailed", "The game could not be loaded");
-                Close(MainTabType.Games, message);
+                OnCrashed();
                 return;
             }
 
@@ -76,8 +74,11 @@ namespace Chang.Games
             surface.MessageReceived += _bridge.Receive;
             surface.BackPressed += OnBackPressed;
             surface.Crashed += OnCrashed;
-            Application.focusChanged += OnFocusChanged;
+            surface.VisibilityChanged += OnVisibilityChanged;
+            if (Application.platform == RuntimePlatform.Android)
+                Application.focusChanged += OnFocusChanged;
 
+            _isMuted = AudioListener.pause || AudioListener.volume <= 0f;
             _hostPause.Pause();
             surface.Open(entry.Url);
             if (_surface == null)
@@ -102,7 +103,7 @@ namespace Chang.Games
                 {
                     Token = token,
                     Env = AppEnvironment.Current,
-                    ReturnUrl = GameUrls.BuildReturnUrl(GamePlatform.GetPageUrl(), entry.Id),
+                    ReturnUrl = GameUrls.BuildReturnUrl(GamePlatform.GetPageUrl()),
                 };
                 _surface = surface;
                 surface.Crashed += OnCrashed;
@@ -163,7 +164,7 @@ namespace Chang.Games
                     GameLanguageCodes.Get(_profileService.LearnLanguage.ToString()),
                     GamePlatform.Detect(),
                     GameLaunchPayload.CurrentSafeArea(),
-                    AudioListener.volume <= 0f,
+                    _isMuted,
                     isGuest));
             }
             catch (Exception e)
@@ -176,8 +177,22 @@ namespace Chang.Games
         private async void OnAuthRefreshRequested(string requestId)
         {
             GameBridge bridge = _bridge;
-            string token = await _tokenProvider.GetFreshTokenAsync();
-            if (_bridge == bridge && bridge != null)
+            string token = null;
+            try
+            {
+                token = await _tokenProvider.GetFreshTokenAsync();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[{nameof(GameLaunchController)}] [{nameof(OnAuthRefreshRequested)}] Token refresh failed: {e.GetType().Name}");
+            }
+
+            if (_bridge != bridge || bridge == null)
+                return;
+
+            if (string.IsNullOrEmpty(token))
+                bridge.SendError("auth-failed", "The token could not be refreshed", requestId);
+            else
                 bridge.SendAuthToken(requestId, token);
         }
 
@@ -203,6 +218,17 @@ namespace Chang.Games
                 return;
 
             if (hasFocus)
+                _bridge.SendResume();
+            else
+                _bridge.SendPause();
+        }
+
+        private void OnVisibilityChanged(bool isVisible)
+        {
+            if (_bridge == null || !_isLaunched)
+                return;
+
+            if (isVisible)
                 _bridge.SendResume();
             else
                 _bridge.SendPause();
@@ -237,6 +263,7 @@ namespace Chang.Games
             {
                 surface.Crashed -= OnCrashed;
                 surface.BackPressed -= OnBackPressed;
+                surface.VisibilityChanged -= OnVisibilityChanged;
                 if (bridge != null)
                     surface.MessageReceived -= bridge.Receive;
 

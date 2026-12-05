@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -96,7 +97,12 @@ namespace Chang.Games.Contracts
 
             try
             {
-                if (JToken.Parse(json) is not JObject root)
+                using var textReader = new StringReader(json);
+                using var reader = new JsonTextReader(textReader) { DateParseHandling = DateParseHandling.None };
+                if (JToken.ReadFrom(reader) is not JObject root)
+                    return null;
+
+                if (reader.Read())
                     return null;
 
                 if (root["v"]?.Type != JTokenType.Integer || root["v"].Value<int>() != HostProtocol.Version)
@@ -113,7 +119,7 @@ namespace Chang.Games.Contracts
                     Payload = root["payload"]
                 };
             }
-            catch (JsonException)
+            catch (Exception e) when (e is JsonException or OverflowException or InvalidCastException)
             {
                 return null;
             }
@@ -124,6 +130,8 @@ namespace Chang.Games.Contracts
         public void SendPause() => Send(GameMessageTypes.Pause);
 
         public void SendResume() => Send(GameMessageTypes.Resume);
+
+        public void SendBack() => Send(GameMessageTypes.Back);
 
         public void SendAuthToken(string requestId, string token) =>
             Send(GameMessageTypes.AuthToken, new AuthTokenPayload { Token = token }, requestId);

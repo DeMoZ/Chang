@@ -8,6 +8,7 @@ using Chang.Services;
 using Cysharp.Threading.Tasks;
 using DMZ.FSM;
 using Popup;
+using UnityEngine;
 using Zenject;
 using Debug = DMZ.DebugSystem.DMZLogger;
 using SentencesBook = Chang.Core.SentencesBook;
@@ -190,8 +191,27 @@ namespace Chang.FSM
 
         private void OnMinigame(string gameId)
         {
+            if (Application.isEditor)
+            {
+                ShowOpenInBuildPopup();
+                return;
+            }
+
             Bus.MinigameId = gameId;
             OnStateResult.Invoke(StateType.Minigame);
+        }
+
+        private void ShowOpenInBuildPopup()
+        {
+            var model = new ErrorPopupModel();
+            model.LabelText.Value = LocalizationService.Localize("Games.OpenInBuild", "Games open in WebGL and Android builds");
+            PopupController<ErrorPopupModel> controller = null;
+            model.OnOkClicked += () =>
+            {
+                if (controller != null)
+                    _popupManager.DisposePopup(controller);
+            };
+            controller = _popupManager.ShowErrorPopup(model);
         }
 
         private void OnExitState()

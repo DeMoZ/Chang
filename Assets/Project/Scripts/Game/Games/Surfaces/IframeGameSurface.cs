@@ -30,6 +30,7 @@ namespace Chang.Games.Surfaces
         public event Action BackPressed;
         public event Action Closed;
         public event Action Crashed;
+        public event Action<bool> VisibilityChanged;
 
         public void Open(string url)
         {
@@ -46,6 +47,7 @@ namespace Chang.Games.Surfaces
             UnityEngine.Object.DontDestroyOnLoad(host);
             _receiver = host.AddComponent<GameFrameReceiver>();
             _receiver.MessageReceived += OnMessage;
+            _receiver.VisibilityChanged += OnVisibility;
 
             if (ChangGameFrame_Open(GameUrls.WithHostMarker(url), origin, ObjectName, nameof(GameFrameReceiver.OnFrameMessage)) == 0)
             {
@@ -68,9 +70,12 @@ namespace Chang.Games.Surfaces
 
         private void OnMessage(string message) => MessageReceived?.Invoke(message);
 
+        private void OnVisibility(bool isVisible) => VisibilityChanged?.Invoke(isVisible);
+
         private void DestroyReceiver()
         {
             _receiver.MessageReceived -= OnMessage;
+            _receiver.VisibilityChanged -= OnVisibility;
             UnityEngine.Object.Destroy(_receiver.gameObject);
             _receiver = null;
         }

@@ -8,6 +8,7 @@ namespace Chang.Games.Contracts
         event Action BackPressed;
         event Action Closed;
         event Action Crashed;
+        event Action<bool> VisibilityChanged;
 
         void Open(string url);
         void Send(string message);

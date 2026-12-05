@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Chang.Games.Contracts;
 using Chang.Games.Surfaces;
@@ -50,7 +51,7 @@ namespace Chang.Games
             _isLoading = true;
             try
             {
-                BackendResult<GameCatalog> result = await _backendClient.GetAsync<GameCatalog>(Path);
+                BackendResult<GameCatalog> result = await _backendClient.GetAsync<GameCatalog>(Path, false);
                 if (!result.IsSuccess || result.Data?.Games == null)
                 {
                     BackendError error = result.Error ?? new BackendError { Code = "invalid-response", Message = "The catalog has no games list" };
@@ -61,6 +62,11 @@ namespace Chang.Games
                 _games = GameCatalog.Filter(result.Data.Games, GamePlatform.Detect(), HostProtocol.Version);
                 _loadedAt = Time.realtimeSinceStartup;
                 return new GamesCatalogResult { Games = _games };
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[{nameof(GamesCatalogClient)}] [{nameof(LoadAsync)}] {Path} threw {e.GetType().Name}");
+                return new GamesCatalogResult { Games = _games, Error = new BackendError { Code = "network-error", Message = e.Message } };
             }
             finally
             {

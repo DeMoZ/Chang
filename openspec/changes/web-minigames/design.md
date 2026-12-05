@@ -128,6 +128,7 @@ Schemas live in `KruChaangPlatform/contracts/` (`catalog.schema.json`, `protocol
 | game → host | `auth.refresh` (request) | — → host replies `auth.token {token}` |
 | game → host | `exit` | `{reason?}` |
 | host → game | `pause`, `resume` | — |
+| host → game | `back` | — |
 | game → host | `purchase.request` (request) | `{productId}` → `purchase.result {result}` (`success`, `cancelled`, `failed`, `not-available`, `signin-needed`) |
 | game → host | `signin.request` | — (host closes the game, opens the guest card) |
 | either | `error` | `{code, message, replyTo?}` |
