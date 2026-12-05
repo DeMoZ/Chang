@@ -23,7 +23,9 @@ namespace Chang.Tests.EditMode
 
         private T Field<T>(string name) where T : Object
         {
-            return new SerializedObject(_view).FindProperty(name).objectReferenceValue as T;
+            var property = new SerializedObject(_view).FindProperty(name);
+            Assert.IsNotNull(property, name);
+            return property.objectReferenceValue as T;
         }
 
         [TestCase("_logoutContent", "_closeBtn")]

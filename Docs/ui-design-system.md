@@ -169,10 +169,6 @@ To change the options, change the generator in Penpot and `MascotSvg`/`MascotCat
 
 The new canvases are 540×1080 design units in *Expand* mode: the whole design always fits, a taller phone gets more height. On wide screens (landscape, tablets, WebGL) `WidthLimiter` keeps the column centered and at most 600 units wide.
 
-### Tests
-
-EditMode tests live in `Assets/Project/Tests/EditMode` (`Chang.Tests.EditMode`). The game code has no asmdef, so the tests read the generated view prefabs through `SerializedObject`. Run them with `unity test <project> --mode EditMode` or in Window → General → Test Runner. `LoginViewPrefabTests` checks the account-view buttons after a rebuild.
-
 ### Not connected yet
 
 The design shows these, the game has no data or logic for them yet (step 3). They are hidden or left static in the views:
@@ -181,6 +177,10 @@ The design shows these, the game has no data or logic for them yet (step 3). The
 - Word detail sheet (#85), dialogues (#88), alphabet (#89).
 - The "Chang" chip in the mascot editor is static: the mascot is the player, it has no own name. Texts of the mascot editor are English · Thai from the design, without localization keys.
 - The lesson number on the result screen ("Lesson complete" is shown).
+
+## Tests
+
+EditMode tests live in `Assets/Project/Tests/EditMode` (`Chang.Tests.EditMode`). The game code has no asmdef, so the tests read the generated view prefabs through `SerializedObject`. Run them with `unity test <project> --mode EditMode` or in Window → General → Test Runner. `LoginViewPrefabTests` checks the account-view buttons after a rebuild.
 
 ## Fonts
 
