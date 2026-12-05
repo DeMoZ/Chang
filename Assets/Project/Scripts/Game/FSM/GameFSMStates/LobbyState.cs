@@ -82,7 +82,19 @@ namespace Chang.FSM
                 _loadingUiController = null;
             }
 
+            if (Bus.LobbyTab != MainTabType.None)
+            {
+                _lobbyController.SetTab(Bus.LobbyTab);
+                Bus.LobbyTab = MainTabType.None;
+            }
+
             _lobbyController.Enter();
+
+            if (Bus.ReopenMinigame)
+            {
+                Bus.ReopenMinigame = false;
+                OnStateResult.Invoke(StateType.Minigame);
+            }
         }
 
         private async UniTask LoadVocabularyBookAsync(CancellationToken ct)
@@ -178,7 +190,8 @@ namespace Chang.FSM
 
         private void OnMinigame(string gameId)
         {
-            Debug.Log($"[{nameof(LobbyState)}] [{nameof(OnMinigame)}] {gameId}");
+            Bus.MinigameId = gameId;
+            OnStateResult.Invoke(StateType.Minigame);
         }
 
         private void OnExitState()

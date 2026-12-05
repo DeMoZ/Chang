@@ -41,6 +41,8 @@ namespace Chang
             Container.BindInterfacesAndSelfTo<GameBus>().AsSingle();
             Container.Bind<RepetitionConfig>().FromScriptableObjectResource(RepetitionConfig.ResourcePath).AsSingle();
             Container.BindInterfacesAndSelfTo<GamesCatalogClient>().AsSingle();
+            Container.Bind<GameTokenProvider>().AsSingle();
+            Container.Bind<GameLaunchController>().AsSingle();
             Container.BindInterfacesAndSelfTo<RepetitionService>().AsSingle();
             Container.BindInterfacesAndSelfTo<RepetitionLessonBuilder>().AsSingle();
             Container.BindInterfacesAndSelfTo<SectionSortService>().AsSingle();

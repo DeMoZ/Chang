@@ -82,6 +82,11 @@ namespace Chang
             _profileController.Init();
         }
 
+        public void SetTab(MainTabType tabType)
+        {
+            _currentTabType = tabType;
+        }
+
         public void Enter()
         {
             SetViewActive(true);
