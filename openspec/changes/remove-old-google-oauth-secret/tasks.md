@@ -17,7 +17,7 @@ Notes for the executor:
 - [x] 2.2 First save the 9 GUIDs of the removed `.meta` files for check 3.2 (`grep -rh '^guid:' --include='*.meta' Depricated Depricated.meta` in the submodule, `.meta` files only, saved to the scratchpad), then `git rm -r Depricated Depricated.meta`; verify `git status -sb` lists exactly 15 staged deletions (14 under `Depricated/` + `Depricated.meta`) and nothing else
 - [x] 2.3 Verify the files that stay: `git ls-files` in the submodule shows no `Depricated` path and still lists `chang_gcloudconsole_credentials.json`, `ThaiVocabularyAndSentences_ids.json`, `api_textToSpeech.json`, `AndroidKeystore/developer.keystore`, `README.md` and their `.meta` files; `ls Depricated` reports no such directory
 - [x] 2.4 Commit in the submodule with message `Remove deprecated Google OAuth client files and old spreadsheet ids` (English, no AI attribution); verify `git diff --cached --stat` before the commit shows only the 15 deletions and `git log --oneline -1` shows the commit
-  - Agent commit refused by the global pre-commit hook (no OpenSpec root in ChangExternal); 15 deletions staged, waiting for Roman's choice: he commits himself or allows openspec init there.
+  - Agent commit refused by the global pre-commit hook (no OpenSpec root in ChangExternal); Roman chose option (a) and made the commit himself from a command block (3b9257c).
 - [x] 2.5 Push `DeMoZ/remove-depricated` to `origin` and open a PR to ChangExternal `main` (`gh pr create` in the submodule); verify `gh pr view` shows the PR open against `main` with 15 deleted files
 - [x] 2.6 Roman merges the ChangExternal PR (his command block, merge commit); verify `gh pr view` reports it merged and `git fetch origin` then `git ls-tree -r --name-only origin/main` in the submodule shows no `Depricated` path
 
@@ -35,7 +35,7 @@ Notes for the executor:
 
 ## 5. Chang commit and PR
 
-- [ ] 5.1 While this change is still active (the `pre-commit` hook needs it), stage only `Assets/Project/Scripts/Utilities/ChangExternal` (and `UtilitiesConstants.cs` if 3.3 was done) plus this change's `tasks.md`, and commit with message `Bump ChangExternal: remove deprecated Google OAuth files`; verify `git diff --cached --stat` lists only those paths before the commit
+- [x] 5.1 While this change is still active (the `pre-commit` hook needs it), stage only `Assets/Project/Scripts/Utilities/ChangExternal` (and `UtilitiesConstants.cs` if 3.3 was done) plus this change's `tasks.md`, and commit with message `Bump ChangExternal: remove deprecated Google OAuth files`; verify `git diff --cached --stat` lists only those paths before the commit
 
 ## Workflow follow-up
 

@@ -56,5 +56,4 @@ Rollback: revert the ChangExternal merge commit and move Chang's pointer back to
 
 ## Open Questions
 
-- Who makes the ChangExternal commit: Roman (option a) or a separate session with OpenSpec in ChangExternal (option b)? Does not change the task list, only who runs tasks 2.x.
-- Remove the commented-out `SecretFileName` line from `UtilitiesConstants.cs` (task 3.3)? Yes/no only toggles that task.
+None. Answered on 2026-12-05: Roman made the ChangExternal commit himself (option a); the commented-out `SecretFileName` line is removed (task 3.3 done).
