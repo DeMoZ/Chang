@@ -45,12 +45,12 @@ namespace Chang.Resources
             public Dictionary<string, string> Buckets;
         }
 
-        // dev and staging show the latest uploaded / promoted release; production shows the release with the "live" badge
+        // every environment shows the release with the hand-assigned "live" badge
         private static readonly Dictionary<string, Environment> Environments = new()
         {
             [Dev] = new Environment
             {
-                Badge = "latest",
+                Badge = "live",
                 Buckets = new Dictionary<string, string>
                 {
                     ["WebGL"] = "33801ee2-bd90-4c9c-a184-e9f447d0a552",
@@ -61,7 +61,7 @@ namespace Chang.Resources
             },
             [Staging] = new Environment
             {
-                Badge = "latest",
+                Badge = "live",
                 Buckets = new Dictionary<string, string>
                 {
                     ["WebGL"] = "ac61c8c3-276d-4076-9f9c-8475213a8958",
