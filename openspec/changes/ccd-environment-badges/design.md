@@ -66,32 +66,39 @@ Kept: **Chang/Environment → Staging** (Editor Play mode against staging data) 
 
 1. Build & Release to dev with the new code (dev release #39 or later gets `live`). Needed anyway: a fresh worktree has no Addressables build in its Library, and a WebGL build without it does not start (archived task 3.9).
 2. **Chang/Build/WebGL Release** (version `0.1.2`, new build date), local check, Roman deploys `dev`, dev check.
-3. Only with Roman's explicit OK: **Promote dev to production (live)** (production gets a new release with the same 0.1.2 content as production #2, `live` moves to it), then the #152 check: dev `live` (source) and production `live` (target) answer 307 right after and about 10 minutes later, and both pages load. Without the OK this step is deferred to the next regular release and the PR says "Refs #152".
+3. Only with Roman's explicit OK: **Promote dev to production (live)** (production gets a new release with the same 0.1.2 content as production #2, `live` moves to it), then the #152 check: dev `live` (source) and production `live` (target) answer 307 right after and about 10 minutes later, and both pages load. Without the OK this step is deferred to the next regular release and the PR says "Refs #152". As run on 2026-12-05/06, the promote went first and the production client deploy followed only after the incident below; Decision 5 now pairs them.
 
 Staging gets nothing: no badge assignment, no promote, no deploy.
 
-### Decision 5: no production client deploy, version stays 0.1.2
+### Decision 5: a promote to production is always paired with a deploy of the same client build (revised 2026-12-06 after the production incident)
 
-The deployed production client (0.1.2, build date 2026-12-05 20:30:03) already resolves `kruchaang.win` → `production` → badge `live`. The new client differs only in the dev and staging badge values (used on other hostnames) and in Editor-only code (`ContentRelease`), so on `kruchaang.win` both builds request the same URLs and behave the same. Therefore the production deploy is not needed; it stays a **[Roman]** step only if he wants production to carry the new build date. The content is unchanged and the catalog name follows `bundleVersion`, so the version stays `0.1.2`. The `build-info` requirement (production serves the build checked on dev) applies to the next release that deploys a client to production; this change deploys no production client.
+The client build and the CCD content it was built with are one unit. Some Addressables bundles are **local**: they ship in the client under `StreamingAssets/aa/WebGL/` (for example the monoscripts bundle `843b2512…_monoscripts_….bundle`), and the remote catalog references them by a name that can change with every build. A client from another build does not contain them; Cloudflare Pages then answers the missing path with the HTML fallback (200 `text/html`) and Unity fails with "Failed to decompress data for the AssetBundle" → "Failed to load the game". So production must serve the client build that was checked on dev together with the CCD release made from the same build: every **Promote dev to production (live)** is paired with `npx wrangler pages deploy Builds/WebGL/Chang --project-name kruchaang --branch main` of the same `Builds/WebGL/Chang` folder, even when the version and the game code did not change.
+
+Order: **deploy first, then promote immediately.** Both orders have a broken window, because the new client also loads by `live` and each half works only with its own other half (old client + new catalog lacks the new local bundles; new client + old catalog lacks the old ones, and after a version bump the catalog name differs as well). The window lasts as long as the second step: a promote is one management API call that finishes in seconds, while a Pages deploy uploads files and takes up to minutes. So the deploy goes first and the promote is started right after Wrangler reports success; the badge checks and the page check follow. The release is agreed with Roman once for the pair (deploy + promote); Roman allows the agent to run the `npx wrangler` deploys itself once the step is agreed (2026-12-06). Rollback is also paired: move production `live` back to the previous release **and** roll back the Pages deployment.
+
+Alternative for a later change: make the monoscripts (and any other local) bundle remote, so content no longer depends on the client build (Open Questions).
+
+The version stays `0.1.2` in this change: the content is unchanged and the catalog name follows `bundleVersion`.
 
 ### Transition for already deployed clients
 
 - dev client (build 2026-12-05 20:30:03) asks for `latest` = #38 → 307: keeps working until the new dev client replaces it; after step 1 dev `latest` moves to the new release (an upload), still working. A promote would likely break dev `latest`, so the new dev client (asking for `live`) is deployed **before** the promote.
 - staging client asks for `latest` → 404 now and stays broken: staging is out of the flow and left as is.
-- production client asks for `live`: unaffected; after the gated promote it loads the new production release (same content).
+- production client (build 2026-12-05 20:30:03) asks for `live`, but it lacks the local bundles of the new build. **Incident, 2026-12-05/06:** after the promote dev #39 → production #3 (16:55:55 UTC) `kruchaang.win` showed "Failed to load the game" for about 10 minutes, while both badge checks answered 307: the new catalog needed the local monoscripts bundle `843b2512…`, which the old production client did not contain, and Pages served its HTML fallback for it. Fixed by deploying the same `Builds/WebGL/Chang` (build date 2026-12-05 22:41:30) to production with Roman's OK (deployment `450424cc`); production verified (guest, lesson with remote content). This is why Decision 5 pairs deploy and promote.
 - Installed dev/staging Android APKs (if any) ask for `latest`, and the Android buckets have no `live` yet: they keep the old behavior until rebuilt (out of scope).
 
 ## Risks / Trade-offs
 
 - [A promote also breaks a hand-assigned badge in the source bucket] → Task 4.3 checks dev `live` right after the dev → production promote and 10 minutes later. If it answers 404: Roman re-assigns dev `live` to the same release in Unity Cloud, curl again, report; the plan goes back to planning (likely: re-assign the source badge inside `Promote`). Dev is the source, so production is not at risk from this.
-- [The production promote is the first real use of the new code on production] → gated by Roman's explicit OK; same 0.1.2 content as the current production release; rollback = move production `live` back to #2 (`9452ae4a-1ed9-4f4d-b3cd-808854ca9c8a`).
+- [The production promote is the first real use of the new code on production] → gated by Roman's explicit OK; same 0.1.2 content as the current production release; rollback = move production `live` back to #2 (`9452ae4a-1ed9-4f4d-b3cd-808854ca9c8a`) and roll back the Pages deployment.
+- [A client and a catalog from different builds: local bundles missing, "Failed to load the game" although the badge checks pass] → happened on 2026-12-05/06 (Transition → Incident). Decision 5: always deploy the matching client with a promote, deploy first and promote right after; troubleshooting entry in the docs (task 5.1). A short broken window remains on every release until local bundles become remote.
 - [The badge assigned after Build & Release lands on another session's release] → release-number guard (Decision 2), console line with the number, Unity Cloud check before promoting, other Orca sessions checked before CCD actions.
 - [`staging.kruchaang.win` stays broken] → accepted by Roman; documented in one line. Existing specs still list staging in scenarios (`google-sign-in`, `privacy-policy`); they are not changed here (Open Questions).
 - [A broken `live` must be healed by hand] → documented in Release troubleshooting; unlike `latest` this is always possible.
 
 ## Migration Plan
 
-Worktree and Editor setup (tasks group 1, done) → code, tests and docs (2) → dev release and dev deploy (3) → gated dev → production promote and the #152 check (4) → review, archive, PR. Rollback: revert the code; production content rollback = move production `live` back to #2.
+Worktree and Editor setup (tasks group 1, done) → code, tests and docs (2) → dev release and dev deploy (3) → gated dev → production promote, the #152 check and the paired production deploy (4) → docs fix after the production incident (5) → review, archive, PR. Rollback: revert the code; production rollback = move production `live` back to #2 and roll back the Pages deployment.
 
 Docs that change: `Docs/build-and-deploy.md` only (What exists today, Environments table with a one-line staging note, Unity Cloud terms → Badge, Release flow, Release troubleshooting, Content builds → Chang/Content bullet, the Android release line). `Docs/architecture.md` is not affected (no screens, services or installers change).
 
@@ -100,3 +107,4 @@ Docs that change: `Docs/build-and-deploy.md` only (What exists today, Environmen
 - Remove **Chang/Environment → Staging** and **Chang/Build/Android APK (staging)** as well, or keep them while staging is out of the flow (kept by default)?
 - `google-sign-in` and `privacy-policy` specs still have staging scenarios that cannot pass while staging is broken; update them in a later change, or when staging comes back?
 - Open a Unity support ticket about `release_by_badge/latest` returning 404 after a promote (optional)?
+- Make the local Addressables bundles (monoscripts) remote in a later change, so that a promote no longer needs a matching client deploy and the broken window disappears?
