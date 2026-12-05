@@ -180,8 +180,19 @@ The design shows these, the game has no data or logic for them yet (step 3). The
 
 ## Tests
 
-EditMode tests live in `Assets/Project/Tests/EditMode` (`Chang.Tests.EditMode`). The game code has no asmdef, so the tests read the generated view prefabs through `SerializedObject`. Run them with `unity test <project> --mode EditMode` or in Window → General → Test Runner. `LoginViewPrefabTests` checks the account-view buttons after a rebuild.
+EditMode tests live in `Assets/Project/Tests/EditMode` (`Chang.Tests.EditMode`). The game code has no asmdef, so the tests read the generated view prefabs through `SerializedObject`. Run them with `unity test <project> --mode EditMode` or in Window → General → Test Runner. `LoginViewPrefabTests` checks the account-view buttons after a rebuild. `DynamicFontAssetTests` checks that the dynamic font assets are committed fully cleared and that the removed `PromptLightThai` font is not referenced (see [Fonts](#fonts)).
 
 ## Fonts
 
 Prompt (UI text), Noto Sans Thai Looped (Thai text, falls back to Prompt for Latin) and Charmonman (decor) are under the SIL Open Font License; the license files are next to the TTFs in `Assets/Project/Fonts`.
+
+### Dynamic font assets
+
+The TMP font assets in `Assets/Project/Fonts/Resources/Fonts & Materials` and TMP's `LiberationSans SDF - Fallback` are **dynamic**: TMP rasterizes a glyph from the TTF the first time a text uses it, in the Editor and in builds. They are committed **fully cleared** (no glyphs, no font feature records, a 1x1 atlas), see [#155](https://github.com/DeMoZ/Chang/issues/155).
+
+- `DynamicFontAssetCleaner` (`Assets/Project/Scripts/Editor/Build/`) clears every dynamic font asset under `Assets/` that has **Clear Dynamic Data On Build** on, font feature tables included, when the Editor quits and before every player build, and saves only the assets that changed. TMP's own clearing keeps the font feature tables, which grow with whatever a session renders; that made every Editor session rewrite the fonts.
+- While the Editor runs, the font files can show as modified (for example after **File > Save Project**); the next quit writes them back. Don't commit font assets from a running Editor: `DynamicFontAssetTests` fails when a dynamic font asset is committed with data.
+- Thai vowel and tone marks are positioned with font features that TMP reads from the TTF for each glyph it adds. Keep **Get Font Features at Runtime** (TMP Settings) and **Get Font Features** (each font asset) on.
+- None of the project fonts has Cyrillic. Russian text falls back to TMP's default font `LiberationSans SDF` and its dynamic `LiberationSans SDF - Fallback`.
+- A new dynamic font asset needs **Clear Dynamic Data On Build** on; commit it after opening and quitting the Editor once.
+- The old `PromptLightThai SDF` (Prompt Light, `Assets/Project/Fonts/Prompt/Thai/`) was removed in #155. The older prefabs in `Assets/Project/Prefabs/` that used it now use `Prompt-Regular SDF` with its own material; the design system has no Light weight.
