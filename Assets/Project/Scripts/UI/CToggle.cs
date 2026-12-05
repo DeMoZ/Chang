@@ -46,7 +46,7 @@ namespace Chang.UI
         public void Set(string word, string phonetic, ToggleGroup toggleGroup, Action<bool> onValueChanged)
         {
             Reset();
-            _word.text = word;
+            SetWordText(word);
             SetPhoneticText(phonetic);
             _onValueChanged = onValueChanged;
             _toggle.group = toggleGroup;
@@ -54,7 +54,7 @@ namespace Chang.UI
 
         public void Set(string word, string phonetic, Action<bool> onValueChanged)
         {
-            _word.text = word;
+            SetWordText(word);
             SetPhoneticText(phonetic);
             _onValueChanged = onValueChanged;
             RefreshState();
@@ -76,6 +76,14 @@ namespace Chang.UI
             if (_phonetics != null)
             {
                 _phonetics.gameObject.SetActive(enable);
+            }
+        }
+
+        private void SetWordText(string word)
+        {
+            if (_word != null)
+            {
+                _word.text = word;
             }
         }
 

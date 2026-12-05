@@ -60,6 +60,20 @@ namespace Chang.Editor.DesignSystem
             return prefab.GetComponent<GameCardItem>();
         }
 
+        private static CToggle BuildEmptyPlace()
+        {
+            var slot = Component("SentenceSlot/Compact Empty");
+            var size = DesignSize(slot);
+            var prefab = BuildVariant(slot, $"{ItemsRoot}/EmptyPlaceToggleCompact.prefab", root =>
+            {
+                var le = GetOrAdd<LayoutElement>(root);
+                le.minWidth = le.preferredWidth = size.x;
+                le.minHeight = le.preferredHeight = size.y;
+                Set(GetOrAdd<CToggle>(root), ("_toggle", ToggleOn(root.transform)));
+            });
+            return prefab.GetComponent<CToggle>();
+        }
+
         private static GameObject BuildQuestionPanel()
         {
             var option = BuildToggle("OptionToggleCompact", "OptionCard", "Compact Default", true,
@@ -74,6 +88,8 @@ namespace Chang.Editor.DesignSystem
                 new[] { "Compact Default", "Compact Fixed" },
                 "Compact Default", "Compact Default", "Compact Default", "Compact Default", "Compact Fixed",
                 word: "Thai", phonetics: "Phonetics");
+
+            var emptyPlace = BuildEmptyPlace();
 
             return BuildPrefab($"{ViewsRoot}/QuestionPanelView.prefab", root =>
             {
@@ -193,6 +209,7 @@ namespace Chang.Editor.DesignSystem
                     ("_displayContent", sentence),
                     ("_mixContent", pool),
                     ("_displayChipPrefab", chipFixed),
+                    ("_emptyPlacePrefab", emptyPlace),
                     ("_mixChipPrefab", chip),
                     ("_displayGroup", sentenceGroup),
                     ("_mixGroup", poolGroup),

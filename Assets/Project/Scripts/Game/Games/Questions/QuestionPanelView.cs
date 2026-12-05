@@ -58,6 +58,7 @@ namespace Chang.Games
         [SerializeField] private Transform _displayContent;
         [SerializeField] private Transform _mixContent;
         [SerializeField] private CToggle _displayChipPrefab;
+        [SerializeField] private CToggle _emptyPlacePrefab;
         [SerializeField] private CToggle _mixChipPrefab;
         [SerializeField] private ToggleGroup _displayGroup;
         [SerializeField] private ToggleGroup _mixGroup;
@@ -220,7 +221,7 @@ namespace Chang.Games
             for (int i = 0; i < display.Count; i++)
             {
                 int index = i;
-                CToggle chip = Instantiate(_displayChipPrefab, _displayContent);
+                CToggle chip = Instantiate(display[i].IsPlaceHolder ? _emptyPlacePrefab : _displayChipPrefab, _displayContent);
                 chip.Set(display[i].Word.LearnWord, display[i].Word.Phonetics, null, _ => _onChipChanged(index, -1));
                 chip.EnablePhonetics(_showChipPhonetics && !display[i].IsPlaceHolder);
                 chip.SetGroup(_displayGroup);
