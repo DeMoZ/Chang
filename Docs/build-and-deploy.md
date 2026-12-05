@@ -6,7 +6,7 @@
 |---|---|
 | Unity | 6000.3.12f1 |
 | Product / Company | Chang / roman.kolychev |
-| Version | `bundleVersion` in `ProjectSettings/ProjectSettings.asset` (currently 0.1.1) |
+| Version | `bundleVersion` in `ProjectSettings/ProjectSettings.asset` (currently 0.1.2) |
 | Bundle id | `com.roman.kolychev.Chang` (Android, Standalone). iOS still has the template id. |
 | Scenes in build | Bootstrap, Reboot, Game |
 | Unity Cloud | project "Chang", organization "demozbox" |
