@@ -10,7 +10,7 @@ See proposal.md (Why) for the symptom. What the repository has today:
 | `com.unity.adaptiveperformance.loader_settings` | `4d5b8b6c12c214ebaa5d1279f554ce5b` | `Assets/Adaptive Performance/AdaptivePerformanceGeneralSettings.asset` (from `399e73aa`) |
 | `com.unity.adaptiveperformance.simulator.provider_settings` | `efc8f291dcec74009b0fa94d349b55d1` | `Assets/Adaptive Performance/Settings/Simulator Provider Settings.asset` (from `880f8187`) |
 | `com.unity.addressableassets` | `50dd67525ecf84da0b2d49fe485eab9b` | `Assets/AddressableAssetsData/DefaultObject.asset` |
-| `com.unity.dt.app-ui` | `1b1c20d82303e4b5781c3ef50ac1449f` | **none** (no asset with this guid exists in any checkout) |
+| `com.unity.dt.app-ui` | `1b1c20d82303e4b5781c3ef50ac1449f` | not in the repository; a package asset: `Library/PackageCache/com.unity.ai.inference@e760aa121ec7/Editor/Visualizer/App UI Settings.asset` (`com.unity.ai.inference` 2.5.0 is a direct dependency and depends on `com.unity.dt.app-ui`) |
 
 `AdaptivePerformanceGeneralSettings.asset` has a single per-platform entry, `Keys: 0d000000` (13 = WebGL), with `m_Loaders: []` and `m_AutomaticLoading: 0`. No project script references Adaptive Performance: `git grep` for `AdaptivePerformance`, `Unity.Notifications`, `Unity.Mobile`, `AndroidLogcat` over `*.cs` / `*.asmdef` / `*.asmref` is empty in this worktree and in both submodules (checked in the main checkout `/Users/roman/Git/Chang`, where they are initialized). Nothing in `ProjectSettings/` besides `EditorBuildSettings.asset` mentions Adaptive Performance (`ProjectSettings.asset` has `preloadedAssets: []`).
 
@@ -44,9 +44,9 @@ After the removal there is no loader asset and no config object:
 - The other asset-creating paths are UI-driven only: `AdaptivePerformancePackageInitializationBootstrap` (called from the loader settings inspector's `OnEnable`), the Build Profile Adaptive Performance toggle/provider UI (on a change event), and `AdaptivePerformancePackageMetadataStore.AssignLoader`. `SimulatorProviderSettings.GetSettings()` creates an in-memory instance only. The build processors (`AdaptivePerformanceGeneralBuildProcessor`, `BasicProviderBuildProcess`) read settings and return when there are none; they create no assets. The module has no `[InitializeOnLoad]` type; its only `AssetPostprocessor` (`AdaptivePerformanceLoaderInfoManager.AssetCallbacks`) just invokes a refresh callback.
 - The Editor module DLL is part of the Editor and stays loaded whether the built-in module is enabled or not (the toggle above exists to re-add the module; the Inspector has a "built-in package … has been disabled" warning for components of disabled modules). The analysis above therefore does not rely on the DLL being unloaded.
 
-### Why removing the App UI line is stable
+### Why the App UI line stays
 
-`com.unity.dt.app-ui` 2.1.1 (from `com.unity.ai.inference`; source in `/Users/roman/Git/Chang/Library/PackageCache/com.unity.dt.app-ui@8ac7e730dd5d/`) looks the config object up with `TryGetConfigObject`, then `AssetDatabase.FindAssets("t:AppUISettings a:all")`. With no asset it keeps default in-memory settings. `AppUIManager.ApplySettings()` calls `EditorBuildSettings.AddConfigObject` only when `EditorUtility.IsPersistent(m_Settings)`, i.e. when a settings asset exists. `AppUISettingsProvider.CreateNewSettingsAsset` creates one only from its settings window button. So the dangling line is never written back.
+The plan first treated the `com.unity.dt.app-ui` line as dangling, because no `.meta` with guid `1b1c20d82303e4b5781c3ef50ac1449f` exists in the repository. That search missed packages. The first windowed-Editor open of this branch (task 4.1–4.3) re-added exactly the line from `main`, `    com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}`, right after the `com.unity.addressableassets` line. The guid is `Library/PackageCache/com.unity.ai.inference@e760aa121ec7/Editor/Visualizer/App UI Settings.asset.meta`, a settings asset shipped in `com.unity.ai.inference` (which pulls in `com.unity.dt.app-ui`; `com.unity.ai.assistant` is in the manifest too). This matches the App UI code read earlier: `AppUIManager` finds a settings asset through `AssetDatabase.FindAssets("t:AppUISettings a:all")` (`a:all` includes packages), the asset is persistent, so `ApplySettings()` calls `EditorBuildSettings.AddConfigObject` and writes the line back. The line is therefore valid and stable, and removing it only makes every open rewrite `EditorBuildSettings.asset`.
 
 ### Evidence in other checkouts
 
@@ -57,12 +57,12 @@ After the removal there is no loader asset and no config object:
 
 **Goals:**
 - Adaptive Performance is not installed and has no settings in the repository.
-- Every config object in `ProjectSettings/EditorBuildSettings.asset` resolves to a tracked asset.
-- A fresh checkout opened in the windowed Editor (import finished, Project Settings opened) and quit leaves `git status --porcelain` empty, on the first and on the second open, and the Editor log has no `error CS`.
+- Every config object in `ProjectSettings/EditorBuildSettings.asset` resolves to an existing asset: tracked in the repository (`com.unity.addressableassets`) or shipped in a resolved package (`com.unity.dt.app-ui`).
+- A fresh checkout opened in the windowed Editor (import finished, Project Settings opened) and quit leaves `git status --porcelain` empty, on the first and on the second open, apart from the known TextMesh Pro font rewrites (see Risks), and the Editor log has no `error CS`.
 
 **Non-Goals:**
 - Removing Mobile Notifications, Android Logcat or App UI.
-- Fixing other Editor rewrites (TextMesh Pro dynamic fonts, Addressables settings) if they appear; they are reported, not fixed (see Risks).
+- Fixing other Editor rewrites (TextMesh Pro dynamic fonts, Addressables settings) if they appear; they are reported, not fixed or committed (see Risks).
 
 ## Decisions
 
@@ -84,15 +84,15 @@ Unity regenerates the lock on open, but a committed lock that already matches wh
 - in `com.unity.mobile.android-logcat` and `com.unity.mobile.notifications` change `"depth": 1` to `"depth": 0` (everything else unchanged, entries stay where they are: the lock is sorted by name with the `com.unity.modules.*` block last);
 - leave `com.unity.modules.subsystems` (still required by `com.unity.modules.xr`, depth stays 1).
 
-A small read-only check (task 2.3) confirms the result: the JSON parses, every manifest dependency is a depth-0 lock entry with the same version, and every lock entry is either in the manifest or a dependency of another lock entry (no orphans). If the first Editor open still rewrites the lock, the rewrite is committed once and the check is repeated (task 4.x).
+A small read-only check (task 2.3) confirms the result: the JSON parses, every manifest dependency is a depth-0 lock entry with the same version, and every lock entry is either in the manifest or a dependency of another lock entry (no orphans). If the first Editor open still rewrites the lock, the rewrite is committed once and the check is repeated (task 6.1).
 
-### Decision 3: Drop the App UI line in the same change
+### Decision 3: Keep the App UI line (reversed)
 
-Removing `com.unity.dt.app-ui: {… guid: 1b1c20d8…}` is safe (see Context). After all removals `m_configObjects` holds only `com.unity.addressableassets`.
+First decided: drop `com.unity.dt.app-ui: {… guid: 1b1c20d8…}` as dangling; done in commit `f314e20b` (task 3.2). Reversed after the first acceptance open: the guid is a package asset and Unity writes the line back (see Context, "Why the App UI line stays"). The line stays exactly as on `main`, so `m_configObjects` holds `com.unity.addressableassets` and `com.unity.dt.app-ui`, and `git diff origin/main -- ProjectSettings/EditorBuildSettings.asset` shows only the three Adaptive Performance lines removed. The fix commits `EditorBuildSettings.asset` as Unity wrote it on that open (the working tree already has the line back).
 
 ### Decision 4: Fallback if the removal does not hold
 
-If the acceptance open recreates anything under `Assets/Adaptive Performance/`, re-adds an Adaptive Performance config object, or re-adds `com.unity.modules.adaptiveperformance` to the manifest, the analysis above is wrong. Then stop and report to Roman with the `git status` and diff; do not improvise. The fallback Roman can pick is the previous plan: restore the packages and the deleted files from `main`, commit `reference/Basic Provider Settings.asset` (+ `.meta`, guid `5ddd1e47c67e14d84b0411595242fa8f`) at `Assets/Adaptive Performance/Settings/` (the original, never a fresh Unity copy), keep Decision 3. That is why `reference/` stays in the change until the acceptance check passes; it is deleted from the change before archive (task 5.2).
+If the acceptance open recreates anything under `Assets/Adaptive Performance/`, re-adds an Adaptive Performance config object, or re-adds `com.unity.modules.adaptiveperformance` to the manifest, the analysis above is wrong. Then stop and report to Roman with the `git status` and diff; do not improvise. The fallback Roman can pick is the previous plan: restore the packages and the deleted files from `main`, commit `reference/Basic Provider Settings.asset` (+ `.meta`, guid `5ddd1e47c67e14d84b0411595242fa8f`) at `Assets/Adaptive Performance/Settings/` (the original, never a fresh Unity copy), keep the App UI line (Decision 3). That is why `reference/` stays in the change until the acceptance check passes; it is deleted from the change before archive (task 7.2).
 
 ### Decision 5: Ignore `*.slnx`
 
@@ -106,8 +106,9 @@ Docs: `Docs/build-and-deploy.md` (package note after the "Main dependencies" tab
 
 ## Risks / Trade-offs
 
-- [Unity rewrites `Packages/packages-lock.json` on the first open anyway (format or depth details)] → Commit Unity's rewrite once (it is the canonical form), then repeat the open/quit check twice (task 4.4).
-- [Other files change on open: TextMesh Pro dynamic font assets, Addressables settings, `ProjectSettings/*` reserialized] → Seen in other checkouts, not caused by this change. The acceptance requires an empty `git status --porcelain`; if such files appear, record them and report to Roman instead of reverting or committing them here.
+- [Unity rewrites `Packages/packages-lock.json` on the first open anyway (format or depth details)] → Commit Unity's rewrite once (it is the canonical form), then repeat the open/quit check (task 6.1).
+- [Other files change on open: TextMesh Pro dynamic font assets, Addressables settings, `ProjectSettings/*` reserialized] → Seen in other checkouts, not caused by this change. If such files appear, record them and report to Roman instead of committing them here.
+- [Observed on the first acceptance open: Unity rewrote the 9 TextMesh Pro SDF font assets in `Assets/Project/Fonts/Resources/Fonts & Materials/` (`Charmonman-Bold SDF.asset`, `NotoSansThaiLooped-Bold/Medium/Regular/SemiBold SDF.asset`, `Prompt-Bold/Medium/Regular/SemiBold SDF.asset`), about 9900 deleted lines: the dynamic atlas data is cleared] → Pre-existing Editor behavior, out of scope. Not fixed or committed here; reported to Roman as a separate issue. The agent restores them with `git restore` before the second open so that check has a clean baseline; if the second open rewrites them again, they are the only allowed entries in `git status --porcelain`, listed in the report and restored afterwards.
 - [Someone clicks **Enable Adaptive Performance** in Project Settings] → It re-adds the module and creates settings. Docs warn against it; the change would show in `git status` and review.
 - [Other checkouts have untracked Adaptive Performance files] → After merging `main` the tracked files are deleted but the untracked Basic Provider copy stays in `Assets/Adaptive Performance/Settings/`. Owners delete the folder with Unity closed (Migration Plan). Nothing is lost: all of it is generated defaults.
 - [A checkout with Unity open during the merge] → Unity may write the old settings back. Close Unity before merging `main`.
