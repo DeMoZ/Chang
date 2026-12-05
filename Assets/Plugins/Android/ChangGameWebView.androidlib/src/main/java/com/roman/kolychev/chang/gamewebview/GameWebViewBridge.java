@@ -1,0 +1,200 @@
+package com.roman.kolychev.chang.gamewebview;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.util.Log;
+import android.view.KeyEvent;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import java.lang.reflect.Method;
+import java.util.Collections;
+import java.util.Locale;
+
+/**
+ * Chang: full-screen WebView for minigames, called from C# (AndroidWebViewGameSurface.cs).
+ * The JS object "changHost" exists only on the game's origin. Messages go to C# by UnityPlayer.UnitySendMessage,
+ * to the game by the reply proxy saved from the game's first message. Message contents are never logged.
+ */
+public final class GameWebViewBridge {
+    private static final String TAG = "ChangGameWebView";
+    private static final String JS_OBJECT = "changHost";
+    private static final String METHOD_MESSAGE = "OnWebViewMessage";
+    private static final String METHOD_BACK = "OnWebViewBack";
+    private static final String METHOD_CRASH = "OnWebViewCrash";
+
+    private static FrameLayout container;
+    private static WebView webView;
+    private static JavaScriptReplyProxy replyProxy;
+    private static String receiver;
+    private static String gameOrigin;
+
+    private GameWebViewBridge() {
+    }
+
+    public static void open(final Activity activity, final String url, final String origin, final String objectName) {
+        activity.runOnUiThread(() -> {
+            try {
+                closeOnUiThread();
+                receiver = objectName;
+                gameOrigin = origin.toLowerCase(Locale.ROOT);
+
+                if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+                    Log.e(TAG, "WEB_MESSAGE_LISTENER is not supported by this WebView");
+                    notifyUnity(METHOD_CRASH, "");
+                    return;
+                }
+
+                activity.getWindow().setFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                        WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
+
+                WebView view = new WebView(activity);
+                WebSettings settings = view.getSettings();
+                settings.setJavaScriptEnabled(true);
+                settings.setDomStorageEnabled(true);
+                settings.setMediaPlaybackRequiresUserGesture(false);
+                view.setBackgroundColor(0xFF000000);
+                view.setFocusable(true);
+                view.setFocusableInTouchMode(true);
+
+                view.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
+                        if (!request.isForMainFrame() || isGameOrigin(request.getUrl())) {
+                            return false;
+                        }
+
+                        openExternal(activity, request.getUrl());
+                        return true;
+                    }
+
+                    @Override
+                    public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail detail) {
+                        Log.w(TAG, "render process gone, crashed=" + detail.didCrash());
+                        closeOnUiThread();
+                        notifyUnity(METHOD_CRASH, "");
+                        return true;
+                    }
+                });
+
+                view.setOnKeyListener((v, keyCode, event) -> {
+                    if (keyCode != KeyEvent.KEYCODE_BACK) {
+                        return false;
+                    }
+
+                    if (event.getAction() == KeyEvent.ACTION_UP) {
+                        notifyUnity(METHOD_BACK, "");
+                    }
+                    return true;
+                });
+
+                WebViewCompat.addWebMessageListener(view, JS_OBJECT, Collections.singleton(gameOrigin),
+                        (WebView v, WebMessageCompat message, Uri sourceOrigin, boolean isMainFrame, JavaScriptReplyProxy proxy) -> {
+                            if (!isMainFrame || message.getData() == null) {
+                                return;
+                            }
+
+                            replyProxy = proxy;
+                            notifyUnity(METHOD_MESSAGE, message.getData());
+                        });
+
+                FrameLayout layout = new FrameLayout(activity);
+                layout.setBackgroundColor(0xFF000000);
+                layout.addView(view, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                activity.addContentView(layout, new ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+                container = layout;
+                webView = view;
+                view.loadUrl(url);
+                view.requestFocus();
+            } catch (Exception e) {
+                Log.e(TAG, "open failed", e);
+                closeOnUiThread();
+                notifyUnity(METHOD_CRASH, "");
+            }
+        });
+    }
+
+    public static void send(final Activity activity, final String message) {
+        activity.runOnUiThread(() -> {
+            JavaScriptReplyProxy proxy = replyProxy;
+            if (proxy == null || webView == null) {
+                return;
+            }
+
+            try {
+                proxy.postMessage(message);
+            } catch (Exception e) {
+                Log.w(TAG, "send failed: " + e.getClass().getSimpleName());
+            }
+        });
+    }
+
+    public static void close(final Activity activity) {
+        activity.runOnUiThread(GameWebViewBridge::closeOnUiThread);
+    }
+
+    private static void closeOnUiThread() {
+        replyProxy = null;
+        WebView view = webView;
+        FrameLayout layout = container;
+        webView = null;
+        container = null;
+
+        if (layout != null && layout.getParent() instanceof ViewGroup) {
+            ((ViewGroup) layout.getParent()).removeView(layout);
+        }
+
+        if (view != null) {
+            view.stopLoading();
+            view.setWebViewClient(new WebViewClient());
+            view.removeAllViews();
+            view.destroy();
+        }
+    }
+
+    private static boolean isGameOrigin(Uri uri) {
+        if (uri.getScheme() == null || uri.getEncodedAuthority() == null) {
+            return false;
+        }
+
+        String origin = uri.getScheme() + "://" + uri.getEncodedAuthority();
+        return origin.toLowerCase(Locale.ROOT).equals(gameOrigin);
+    }
+
+    private static void openExternal(Activity activity, Uri uri) {
+        try {
+            activity.startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        } catch (Exception e) {
+            Log.w(TAG, "external open failed: " + e.getClass().getSimpleName());
+        }
+    }
+
+    private static void notifyUnity(String method, String message) {
+        if (receiver == null) {
+            return;
+        }
+
+        try {
+            Class<?> unityPlayer = Class.forName("com.unity3d.player.UnityPlayer");
+            Method sendMessage = unityPlayer.getMethod("UnitySendMessage", String.class, String.class, String.class);
+            sendMessage.invoke(null, receiver, method, message);
+        } catch (Exception e) {
+            Log.e(TAG, "UnitySendMessage failed", e);
+        }
+    }
+}

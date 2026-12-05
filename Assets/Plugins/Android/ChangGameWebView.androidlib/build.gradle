@@ -1,0 +1,26 @@
+// Chang: full-screen WebView for minigames (design: openspec web-minigames D4, Docs/games.md).
+// Unity adds this folder to the Gradle project as a module.
+apply plugin: 'com.android.library'
+
+android {
+    namespace "com.roman.kolychev.chang.gamewebview"
+    compileSdk 35
+
+    defaultConfig {
+        minSdk 25
+        consumerProguardFiles 'proguard-rules.pro'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}

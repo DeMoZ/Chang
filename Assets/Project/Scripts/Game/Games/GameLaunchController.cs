@@ -131,7 +131,14 @@ namespace Chang.Games
             }
         }
 
-        private static IGameSurface CreateAndroidSurface() => null;
+        private static IGameSurface CreateAndroidSurface()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            return new AndroidWebViewGameSurface();
+#else
+            return null;
+#endif
+        }
 
         private async void OnReady(ReadyPayload ready)
         {
