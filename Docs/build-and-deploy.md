@@ -136,7 +136,7 @@ Keep the build folder (or a zip of it) until the release reaches production, bec
   - `<env>`: `dev`, `staging` or `production`; `<bucket-id>`: the `WebGL` id of that environment in `AppEnvironment.cs`; `<badge>`: `latest` or `live`, as set for that environment in `AppEnvironment.cs`;
   - `<version>`: `bundleVersion`.
   `307` is good; `404` (`release not found`) is broken.
-- **Healing.** Dev is healed by running **Build & Release to dev** again (the new release gets a working `latest`). `staging` is promotion-only and the badge name `latest` is reserved (the management API refuses to assign it), so a broken staging `latest` cannot be fixed by hand. Known issue: staging `latest` can stay unresolvable after a promote; it is tracked in a GitHub issue.
+- **Healing.** Dev is healed by running **Build & Release to dev** again (the new release gets a working `latest`). `staging` is promotion-only and the badge name `latest` is reserved (the management API refuses to assign it), so a broken staging `latest` cannot be fixed by hand. Known issue: staging `latest` can stay unresolvable after a promote; it is tracked in issue #152 (https://github.com/DeMoZ/Chang/issues/152).
 - **401 on a promote.** **Chang/Content/Promote …** use the Editor's Unity account. If the console shows `401 Unauthorized` on `genesis-token-exchange`, sign in (`unity auth login`) and restart the Editor (`unity close <project>`, then `unity open <project> --build-target WebGL`); an Editor that was open before the sign-in keeps failing.
 
 ### One-time manual setup
