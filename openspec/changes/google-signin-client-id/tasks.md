@@ -12,15 +12,14 @@
 
 ## 3. WebGL build and dev check
 
-- [x] 3.1 Open the project in Unity from this worktree with the WebGL build target and run **Chang/Content/Build & Release to dev**; verify the Editor console reports a new CCD release in `dev`/`WebGL` with no errors
-- [x] 3.2 Run **Chang/Build/WebGL Release**; verify the build finishes without errors and `Builds/WebGL/Chang/index.html`, `version.json` and `google-auth/index.html` exist
-- [x] 3.3 Owner deploys the build to dev (`npx wrangler pages deploy Builds/WebGL/Chang --project-name kruchaang --branch dev`, Roman's command block); verify Wrangler prints a successful deployment for branch `dev`
-- [ ] 3.4 Owner checks on `dev.kruchaang.win` (after Cloudflare Access), starting signed out (new private window, or signed out) and opening a new tab or reloading after the deploy (no version bump, so an open tab is not auto-reloaded): the Google button is on the login screen and in the guest card of the profile; signing in with the test Google account closes the popup and the profile shows the Google account; closing the popup without picking an account leaves the game as it was; a Google account that is not a test user gets Google's block page and the game is not signed in. Record the result (and any popup or console error) in the PR
+- [ ] 3.1 After merging `main` (#131), open the project in Unity from this worktree with the WebGL build target and run **Chang/Content/Build & Release to dev**; verify the Editor console reports a new CCD release in `dev`/`WebGL` with no errors
+- [ ] 3.2 Run **Chang/Build/WebGL Release**; verify the build finishes without errors, `Builds/WebGL/Chang/privacy/` exists (from #131) and `Builds/WebGL/Chang/index.html`, `version.json` and `google-auth/index.html` exist
+- [ ] 3.3 Owner deploys the build to dev (`npx wrangler pages deploy Builds/WebGL/Chang --project-name kruchaang --branch dev`, Roman's command block); verify Wrangler prints a successful deployment for branch `dev`
+- [ ] 3.4 Owner checks on `dev.kruchaang.win` (after Cloudflare Access), starting signed out (new private window, or signed out) and opening a new tab or reloading after the deploy (no version bump, so an open tab is not auto-reloaded), and checking that the build date shown in the game is this build's: the Google button is on the login screen and in the guest card of the profile; signing in with a Google account closes the popup and the profile shows the Google account; closing the popup without picking an account leaves the game as it was. Record the result (and any popup or console error) in the PR
 
 ## Workflow follow-up
 
 - Android: create the Android OAuth client (package `com.roman.kolychev.Chang`, SHA-1 of the signing key from `ChangExternal/AndroidKeystore`) and check sign-in on a dev APK, in a separate change.
 - Promote to staging with the normal release flow and repeat the check on `staging.kruchaang.win`.
-- Before a build with this asset is promoted to production: the owner publishes the consent screen (Google Auth Platform → Audience → Publish app); otherwise non-test players get Google's "access blocked" page.
 - Owner rotates or deletes the old OAuth client of the same Google Cloud project and removes `ChangExternal/Depricated/gcloud_client_secret.json` in the private `ChangExternal` submodule (not shipped; outside this change).
 - Archive the change after the dev check passes and the PR is reviewed.

@@ -13,18 +13,14 @@ On WebGL the game SHALL offer Google sign-in on the login screen and in the gues
 - **WHEN** a signed-out tester (fresh profile, no saved session) opens `dev.kruchaang.win`, presses **Play** and reaches the login screen
 - **THEN** the Google sign-in button is shown
 
-#### Scenario: A test user signs in with Google on dev
-- **WHEN** a Google account listed as a test user of the consent screen presses the Google button on `dev.kruchaang.win` and picks that account in Google's popup
+#### Scenario: A player signs in with Google on dev
+- **WHEN** a player presses the Google button on `dev.kruchaang.win` and picks that account in Google's popup
 - **THEN** the popup closes and the game is signed in with that Google account
 - **AND** the profile shows the player as signed in with Google, not as a guest
 
 #### Scenario: The player closes Google's popup
 - **WHEN** the player closes Google's popup without picking an account
 - **THEN** the game stays on the screen it was on, still signed out (or still a guest), and the Google button works again
-
-#### Scenario: A Google account that is not allowed
-- **WHEN** a Google account that is not a test user tries to sign in while the consent screen is in Testing
-- **THEN** Google refuses it in the popup and the game is not signed in with it
 
 ### Requirement: Public Google client configuration only
 The game SHALL ship only the public Google Web client ID, one ID shared by all environments. It SHALL NOT contain a Google client secret.

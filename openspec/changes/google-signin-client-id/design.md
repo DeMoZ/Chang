@@ -5,7 +5,8 @@
 - `GoogleSignInConfig` (`Assets/Project/Scripts/Services/Auth/GoogleSignInConfig.cs`) is loaded from `Resources/GoogleSignInConfig`; `GoogleSignInProvider.IsSupported` is `IsPlatformSupported && WebClientId` is not empty, and the UI hides the Google buttons when it is false. Today `_webClientId` is empty.
 - WebGL takes the ID token through a popup (`ChangGoogleSignIn.jslib`) that returns to `<origin>/google-auth/`. Google accepts it only for the registered JavaScript origins and redirect URIs: `kruchaang.win`, `www`, `staging`, `dev` (all done by the owner). `localhost` is not registered.
 - Unity Authentication verifies the ID token against the Google identity provider set in Unity Dashboard with the same Web client ID (done). Player accounts are shared by all Unity environments, so one provider setting covers dev, staging and production.
-- The consent screen is in **Testing**: only its test users can sign in.
+- The consent screen was published on 2026-12-05 (In production): any Google account can sign in.
+- Another change (#131, privacy policy page) was merged to `main` and deployed to dev after this change's first dev deploy, replacing it; this branch merges `main` and the dev build and deploy are repeated from the merged branch, so dev carries both changes.
 - `dev.kruchaang.win` is behind Cloudflare Access; the `google-auth/` redirect lands on the same host, so the tester's Access session covers it.
 - The submodules `Assets/DMZ.Legacy.LoginScreen` and `Assets/Project/Scripts/Utilities/ChangExternal` must be initialized (`git submodule update --init`, task 1.1) before the project opens or builds.
 
@@ -28,10 +29,9 @@
 
 ## Risks / Trade-offs
 
-- [The test account is not in Audience → Test users] → Google shows "access blocked" in the popup. Mitigation: the owner checks Google Auth Platform → Audience → Test users before the dev check.
 - [Origin or redirect URI typo in Google Cloud] → `redirect_uri_mismatch` in the popup. Mitigation: compare with `Docs/save-and-auth.md` → Owner setup step 2; the popup's error names the URI.
 - [Unity provider client ID differs] → the popup succeeds but `SignInWithGoogleAsync` fails (invalid token audience). Mitigation: compare Unity Dashboard → Player Authentication → Google with the asset value; the browser console shows the Unity Authentication error.
-- [This asset change goes to `main` and ships with the next build promoted to production, while the consent screen is still in Testing] → every non-test player would get Google's "access blocked" page. Mitigation: publish the consent screen (Google Auth Platform → Audience → Publish app) before a build with this asset is promoted to production.
+- [Another session deploys its own build to dev before the check] → dev no longer has the client ID (it happened once, see Context). Mitigation: check the build date shown in the game (`date:` at the bottom of the login screen) against this branch's build before the check.
 - [The private `ChangExternal` submodule holds an old Google OAuth client secret file of the same Google Cloud project (`ChangExternal/Depricated/gcloud_client_secret.json`), not shipped: not under Resources, only a commented-out reference] → Mitigation: the owner rotates or deletes that OAuth client and removes the file in `ChangExternal`, outside this change.
 - [A dev Android APK built after this change shows Google buttons that fail] → accepted, see Decisions; fixed by the Android follow-up.
 
