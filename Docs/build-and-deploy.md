@@ -253,4 +253,6 @@ The start/loading screen fonts are made by `Tools/PageArt/fonts.sh`, see [Start 
 | ProceduralUIImage | Rounded UI elements |
 | Google.Apis.Sheets.v4, Google.Cloud.TextToSpeech.V1 (NuGet) | Editor content import and sound generation |
 
-Installed but unused in code: Mobile Notifications, Adaptive Performance, OpenAI/Azure.AI.OpenAI. Analytics is disabled.
+Installed but unused in code: Mobile Notifications 2.4.3 and Android Logcat 1.4.7 (the packages of the former `com.unity.feature.mobile`), OpenAI/Azure.AI.OpenAI. Analytics is disabled.
+
+Adaptive Performance is removed from the project (no `com.unity.modules.adaptiveperformance`, no `com.unity.feature.mobile`, no `Assets/Adaptive Performance/`). Do not click **Enable Adaptive Performance** in Project Settings > Adaptive Performance: it re-adds the module and creates settings assets under `Assets/Adaptive Performance/`.
