@@ -41,7 +41,7 @@ The page's own markup SHALL load nothing from other hosts (no scripts, fonts, st
 
 #### Scenario: Network log of the policy page
 - **WHEN** the policy page is opened with the browser's network log on
-- **THEN** every request goes to the same host, except the Cloudflare Web Analytics beacon injected by Cloudflare, and the text is readable with JavaScript disabled
+- **THEN** every request goes to the same host, except the Cloudflare Web Analytics beacon and its report request, and the text is readable with JavaScript disabled
 
 ### Requirement: Readable on phone and desktop
 The page SHALL be readable without horizontal scrolling or zooming at a 375 px wide viewport, and SHALL keep a comfortable line length on a wide desktop window. Links SHALL be easy to tap on a touch screen.
