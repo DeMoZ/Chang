@@ -13,9 +13,9 @@ namespace Chang.Editor.Build
 {
     /// <summary>
     /// Chang/Content: CCD content release flow for the active build target (bucket name = BuildTarget name).
-    /// - Build & Release: Addressables Build & Release to the dev environment (the CCD Automatic profile), badge "latest";
-    /// - Promote: copies the release a badge points to into the next environment (dev → staging → production)
-    ///   and, for production, puts the "live" badge on it. Bucket ids and badges come from <see cref="AppEnvironment"/>.
+    /// - Build & Release: Addressables Build & Release to the dev environment (the CCD Automatic profile),
+    ///   then puts the "live" badge on the release it created;
+    /// - Promote: copies the dev "live" release into production and puts the production "live" badge on it. Bucket ids and badges come from <see cref="AppEnvironment"/>.
     /// Uses the Editor's Unity account (Services must be linked to the project). See Docs/build-and-deploy.md.
     /// </summary>
     public static class ContentRelease
@@ -27,26 +27,60 @@ namespace Chang.Editor.Build
         private static async void BuildAndRelease()
         {
             string platform = EditorUserBuildSettings.activeBuildTarget.ToString();
-            Debug.Log($"{nameof(ContentRelease)}: Build & Release {platform} content to dev");
+            string log = $"{nameof(ContentRelease)}: Build & Release {platform}";
+            Debug.Log($"{log} content to dev");
 
-            AddressableAssetBuildResult result = await AddressableAssetSettings.BuildAndReleasePlayerContent();
-            // the Addressables CCD upload leaves its "Postbuild" progress bar open
-            EditorUtility.ClearProgressBar();
-
-            if (!string.IsNullOrEmpty(result.Error))
+            try
             {
-                Debug.LogError($"{nameof(ContentRelease)}: Build & Release {platform} failed: {result.Error}");
-                return;
-            }
+                if (!AppEnvironment.TryGetCcd(AppEnvironment.Dev, platform, out string bucket, out string devBadge))
+                {
+                    Debug.LogError($"{log}: no {platform} bucket in {nameof(AppEnvironment)}");
+                    return;
+                }
 
-            Debug.Log($"{nameof(ContentRelease)}: Build & Release {platform} done");
+                string projectId = CloudProjectSettings.projectId;
+                string token = await GetServiceToken();
+                EnvironmentList environments = await Send<EnvironmentList>("GET",
+                    $"/api/unity/v1/projects/{projectId}/environments", null, token);
+                string environmentId = GetEnvironmentId(environments, AppEnvironment.Dev);
+                string ccd = $"/api/ccd/management/v1/projects/{projectId}/environments";
+
+                long before = (await GetLatestBadge(ccd, environmentId, bucket, token))?.releasenum ?? 0;
+
+                AddressableAssetBuildResult result;
+                try
+                {
+                    result = await AddressableAssetSettings.BuildAndReleasePlayerContent();
+                }
+                finally
+                {
+                    EditorUtility.ClearProgressBar();
+                }
+
+                if (!string.IsNullOrEmpty(result.Error))
+                {
+                    Debug.LogError($"{log} failed: {result.Error}");
+                    return;
+                }
+
+                Badge latest = await GetLatestBadge(ccd, environmentId, bucket, token);
+                if (latest == null || latest.releasenum <= before)
+                {
+                    Debug.LogError($"{log} failed: no new dev release (latest #{latest?.releasenum ?? 0}, before #{before})");
+                    return;
+                }
+
+                await AssignBadge(ccd, environmentId, bucket, devBadge, latest.releaseid, token);
+                Debug.Log($"{log} done, release {latest.releaseid} (#{latest.releasenum}), badge {devBadge}");
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"{log} failed: {e.Message}");
+            }
         }
 
-        [MenuItem(Root + "Promote dev to staging")]
-        private static void PromoteToStaging() => Promote(AppEnvironment.Dev, AppEnvironment.Staging);
-
-        [MenuItem(Root + "Promote staging to production (live)")]
-        private static void PromoteToProduction() => Promote(AppEnvironment.Staging, AppEnvironment.Production);
+        [MenuItem(Root + "Promote dev to production (live)")]
+        private static void PromoteToProduction() => Promote(AppEnvironment.Dev, AppEnvironment.Production);
 
         private static async void Promote(string from, string to)
         {
@@ -82,13 +116,7 @@ namespace Chang.Editor.Build
                 Release release = await Send<Release>("POST",
                     $"{ccd}/{fromEnvironmentId}/buckets/{fromBucket}/promote", JsonUtility.ToJson(promoteBody), token);
 
-                // "latest" moves to the newest release by itself; other badges are put by hand
-                if (toBadge != "latest")
-                {
-                    var badgeBody = new BadgeAssign { name = toBadge, releaseid = release.releaseid };
-                    await Send<Badge>("PUT", $"{ccd}/{toEnvironmentId}/buckets/{toBucket}/badges",
-                        JsonUtility.ToJson(badgeBody), token);
-                }
+                await AssignBadge(ccd, toEnvironmentId, toBucket, toBadge, release.releaseid, token);
 
                 Debug.Log($"{log}: done, release {fromBadge} {badge.releaseid} (#{badge.releasenum}) → " +
                           $"{release.releaseid} (#{release.releasenum}), badge {toBadge}");
@@ -97,6 +125,26 @@ namespace Chang.Editor.Build
             {
                 Debug.LogError($"{log} failed: {e.Message}");
             }
+        }
+
+        private static async Task<Badge> GetLatestBadge(string ccd, string environmentId, string bucketId, string token)
+        {
+            try
+            {
+                return await Send<Badge>("GET", $"{ccd}/{environmentId}/buckets/{bucketId}/badges/latest", null, token);
+            }
+            catch (Exception e) when (e.Message.Contains(": 404 "))
+            {
+                return null;
+            }
+        }
+
+        private static Task AssignBadge(string ccd, string environmentId, string bucketId, string badgeName,
+            string releaseId, string token)
+        {
+            var badgeBody = new BadgeAssign { name = badgeName, releaseid = releaseId };
+            return Send<Badge>("PUT", $"{ccd}/{environmentId}/buckets/{bucketId}/badges",
+                JsonUtility.ToJson(badgeBody), token);
         }
 
         private static string GetEnvironmentId(EnvironmentList environments, string name)
