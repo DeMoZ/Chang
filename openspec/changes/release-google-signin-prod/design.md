@@ -95,7 +95,7 @@
 ## Open Questions
 
 - Resolved at 4.1 (2026-12-05): task 4.6 uses Roman's own Google account outside the test user list (its address is not written into the repo); #135 may ship; #136 must be fixed first (Decision 8).
-- Open: whether the #136 fix changes Addressables content — answered by the #136 session or its PR at task 3.5; it only decides whether 3.8 and 3.12 re-release and re-promote content.
+- Resolved (2026-12-05): the #136 fix (PR #142) changes no Addressables content — `LoginView.prefab` is built into the player through `Bootstrap.unity` — so 3.8's content release and 3.12's promotion are skipped, unless the merge brings other content changes or 3.9 finds `StreamingAssets/aa` missing in the build output (then content is re-released and promoted).
 
 ## Docs
 
