@@ -7,14 +7,14 @@ Defines when players can sign in to KruChaang with their Google account and what
 ## ADDED Requirements
 
 ### Requirement: Google sign-in on the web game
-On WebGL the game SHALL offer Google sign-in on the login screen and in the guest card of the profile, on every hosted environment (`dev.kruchaang.win`, `staging.kruchaang.win`, `kruchaang.win`, `www.kruchaang.win`). Signing in with an allowed Google account SHALL sign the player in to the game's account system.
+On WebGL the game SHALL offer Google sign-in on the login screen and in the guest card of the profile, on every hosted environment (`dev.kruchaang.win`, `staging.kruchaang.win`, `kruchaang.win`, `www.kruchaang.win`). Signing in with a Google account SHALL sign the player in to the game's account system.
 
 #### Scenario: Google button is shown on dev
 - **WHEN** a signed-out tester (fresh profile, no saved session) opens `dev.kruchaang.win`, presses **Play** and reaches the login screen
 - **THEN** the Google sign-in button is shown
 
 #### Scenario: A player signs in with Google on dev
-- **WHEN** a player presses the Google button on `dev.kruchaang.win` and picks that account in Google's popup
+- **WHEN** a player presses the Google button on `dev.kruchaang.win` and picks a Google account in Google's popup
 - **THEN** the popup closes and the game is signed in with that Google account
 - **AND** the profile shows the player as signed in with Google, not as a guest
 
