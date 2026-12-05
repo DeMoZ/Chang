@@ -139,21 +139,22 @@ with Google sign-in shows it); there is no client secret anywhere. Empty: the Go
 
 ### Owner setup
 
-1. **Google Cloud project** (console.cloud.google.com, one project for all environments): APIs & Services → **OAuth consent screen**
+1. **Google Cloud project** (done; console.cloud.google.com, one project for all environments): APIs & Services → **OAuth consent screen**
    (Google Auth Platform → Branding): app name KruChaang, support email, logo optional; authorized domain `kruchaang.win`;
    Audience: External; scopes: `openid`, `email`, `profile` only (no verification needed for them). Publish the app
    (Audience → Publish app), otherwise only the test users can sign in. App home page `https://kruchaang.win/`,
    Application privacy policy link `https://kruchaang.win/privacy/`.
-2. **Web client**: Clients → Create client → Web application, name `KruChaang Web`.
+   State (2026-12-05): project "Chang", consent screen published (In production), no logo, scopes `openid`, `email`, `profile`.
+2. **Web client** (done): Clients → Create client → Web application, name `KruChaang Web`.
    - Authorized JavaScript origins: `https://kruchaang.win`, `https://www.kruchaang.win`, `https://staging.kruchaang.win`, `https://dev.kruchaang.win`
      (for a local test also `http://localhost:<port>`).
    - Authorized redirect URIs: the same hosts with `/google-auth/`: `https://kruchaang.win/google-auth/`, `https://www.kruchaang.win/google-auth/`,
      `https://staging.kruchaang.win/google-auth/`, `https://dev.kruchaang.win/google-auth/` (local: `http://localhost:<port>/google-auth/`).
-   - Copy the **Client ID** (`….apps.googleusercontent.com`) into `GoogleSignInConfig.asset` → Web Client Id. The client secret is not needed, don't copy it anywhere.
-3. **Android client**: Clients → Create client → Android, package name `com.roman.kolychev.Chang`, SHA-1 of the signing key
+   - Copy the **Client ID** (`….apps.googleusercontent.com`) into `GoogleSignInConfig.asset` → Web Client Id (done, the asset holds the client `KruChaang Web`). The client secret is not needed, don't copy it anywhere.
+3. **Android client** (open: until it exists, Google sign-in fails on Android; the Google buttons are visible on Android builds): Clients → Create client → Android, package name `com.roman.kolychev.Chang`, SHA-1 of the signing key
    (`keytool -list -v -keystore <keystore> -alias <alias>`, it asks for the keystore password; the SHA-1 is not a secret).
    Add one Android client per signing key: the upload/developer key, and later the Google Play app signing key
    (Play Console → Setup → App signing). Its client ID is not used in code.
-4. **Unity Dashboard** → the project → Player Authentication → Identity providers → Add → **Google**: the Web Client ID from step 2.
+4. **Unity Dashboard** (done) → the project → Player Authentication → Identity providers → Add → **Google**: the Web Client ID from step 2.
    Accounts are shared by all environments, so this is done once.
 
