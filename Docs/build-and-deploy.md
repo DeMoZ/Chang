@@ -136,7 +136,7 @@ Keep the build folder (or a zip of it) until the release reaches production, bec
   - `<env>`: `dev` or `production`; `<bucket-id>`: the `WebGL` id of that environment in `AppEnvironment.cs`; `<badge>`: `live`;
   - `<version>`: `bundleVersion`.
   `307` is good; `404` (`release not found`) is broken.
-- **Healing.** A broken `live` is healed by assigning `live` to the same release again in Unity Cloud → CCD → environment → bucket → Badges; this also works in promotion-only buckets. Tracked in issue #152 (https://github.com/DeMoZ/Chang/issues/152).
+- **Healing.** To heal a broken `live`, assign `live` again (to the same release, or to the previous one) in Unity Cloud → CCD → environment → bucket → Badges; to be confirmed by the #152 check. Tracked in issue #152 (https://github.com/DeMoZ/Chang/issues/152).
 - **401 on a promote.** **Chang/Content/Promote …** use the Editor's Unity account. If the console shows `401 Unauthorized` on `genesis-token-exchange`, sign in (`unity auth login`) and restart the Editor (`unity close <project>`, then `unity open <project> --build-target WebGL`); an Editor that was open before the sign-in keeps failing.
 
 ### One-time manual setup
@@ -202,13 +202,13 @@ Release: Build & Release Android content to `dev` → test the `(dev)` APK → p
 
 - **Editor**: Chang/Environment → Dev / Staging / Production picks the environment for Play mode (accounts, Cloud Save, and CCD content). Remote content is loaded only with the Addressables Play Mode Script **Use Existing Build**, from the bucket of the active build target, so that platform's content must be released to that environment. With **Use Asset Database** the content comes from the project.
 - **Android device**: install the APK of that environment; dev and production APKs have the same bundle id, so one replaces the other (the player data in the cloud stays per environment).
-- **WebGL**: open `dev.`, `staging.` or `kruchaang.win`.
+- **WebGL**: open `dev.` or `kruchaang.win`.
 
 ### Build number check
 
 Issue [#104](https://github.com/DeMoZ/Chang/issues/104). A player can run an old client against newer content: a page from the Service Worker's offline cache, or a tab (an installed PWA) kept open across a deploy. The content catalog is named after the player version, so an old client would look for a catalog that the new CCD release does not have.
 
-- Every WebGL build gets `version.json` next to `index.html`: `{"version":"<bundleVersion>"}`, written by `WebGLBuildVersion` (a build postprocessor, `Assets/Project/Scripts/Editor/Build/`). It is deployed with the build, so each environment (`dev.`, `staging.`, `kruchaang.win`) checks against its own deploy; nothing to set by hand.
+- Every WebGL build gets `version.json` next to `index.html`: `{"version":"<bundleVersion>"}`, written by `WebGLBuildVersion` (a build postprocessor, `Assets/Project/Scripts/Editor/Build/`). It is deployed with the build, so each environment (`dev.`, `kruchaang.win`) checks against its own deploy; nothing to set by hand.
 - `index.html` has its own build version baked in (`PRODUCT_VERSION`, the same as `Application.version`). On load and whenever the tab becomes visible again it fetches `version.json` past all caches (`no-store`, `no-cache` in `_headers`, skipped by the Service Worker). If the versions differ, it deletes the Cache Storage (the Service Worker and Unity caches) and reloads the page. At most one reload per deployed version per tab (`sessionStorage`), so a stale CDN response cannot cause a reload loop. Offline or without `version.json` (e.g. Unity Play) nothing happens.
 - A new deploy is picked up only when the version changes: increment it in **DMZ/Build Data Window** for every release.
 - Mobile (open the store page on a mismatch) is not done: it needs the store pages and a shared value per environment (e.g. Remote Config).
@@ -229,7 +229,7 @@ Images are drawn from the mascot (`Assets/Project/UI/Vectors/Mascot`) and the co
 | File | Size | Used for |
 |---|---|---|
 | `Tools/PageArt/unity-play-thumbnail.png` | 1280×720 | Unity Play thumbnail (max 1 MB) |
-| `TemplateData/og-image.png` | 1200×630 | `og:image` / `twitter:image` (absolute URL on `kruchaang.win`, also for `dev.`/`staging.`) |
+| `TemplateData/og-image.png` | 1200×630 | `og:image` / `twitter:image` (absolute URL on `kruchaang.win`, also for `dev.`) |
 | `TemplateData/icons/icon-192.png`, `icon-512.png` | 192, 512 | PWA icons, `purpose: any` |
 | `TemplateData/icons/icon-maskable-512.png` | 512 | PWA icon, `purpose: maskable` (mascot inside the safe zone) |
 | `TemplateData/icons/apple-touch-icon.png` | 180 | iOS home screen |

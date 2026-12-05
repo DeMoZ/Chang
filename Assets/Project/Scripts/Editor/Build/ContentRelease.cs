@@ -15,7 +15,8 @@ namespace Chang.Editor.Build
     /// Chang/Content: CCD content release flow for the active build target (bucket name = BuildTarget name).
     /// - Build & Release: Addressables Build & Release to the dev environment (the CCD Automatic profile),
     ///   then puts the "live" badge on the release it created;
-    /// - Promote: copies the dev "live" release into production and puts the production "live" badge on it. Bucket ids and badges come from <see cref="AppEnvironment"/>.
+    /// - Promote: copies the dev "live" release into production and puts the production "live" badge on it.
+    /// Bucket ids and badges come from <see cref="AppEnvironment"/>.
     /// Uses the Editor's Unity account (Services must be linked to the project). See Docs/build-and-deploy.md.
     /// </summary>
     public static class ContentRelease
@@ -63,6 +64,7 @@ namespace Chang.Editor.Build
                     return;
                 }
 
+                token = await GetServiceToken();
                 Badge latest = await GetLatestBadge(ccd, environmentId, bucket, token);
                 if (latest == null || latest.releasenum <= before)
                 {
