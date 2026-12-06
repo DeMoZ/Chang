@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Content base (base.json of a content version)",
+  "type": "object",
+  "required": [
+    "schema",
+    "contentVersion",
+    "learnLanguage",
+    "books",
+    "words",
+    "sentences"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "contentVersion": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{12}$"
+    },
+    "learnLanguage": {
+      "$ref": "#/$defs/langCode"
+    },
+    "books": {
+      "type": "object",
+      "required": [
+        "vocabulary",
+        "sentences"
+      ],
+      "properties": {
+        "vocabulary": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/section"
+          }
+        },
+        "sentences": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/section"
+          }
+        }
+      }
+    },
+    "words": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/word"
+      }
+    },
+    "sentences": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/sentence"
+      }
+    }
+  },
+  "$defs": {
+    "langCode": {
+      "type": "string",
+      "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+    },
+    "key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "translations": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/langCode"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "mediaPath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^/]",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "\\.\\."
+          }
+        },
+        {
+          "not": {
+            "pattern": "\\\\"
+          }
+        }
+      ]
+    },
+    "voicePair": {
+      "type": "object",
+      "properties": {
+        "female": {
+          "$ref": "#/$defs/mediaPath"
+        },
+        "male": {
+          "$ref": "#/$defs/mediaPath"
+        }
+      }
+    },
+    "media": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "$ref": "#/$defs/mediaPath"
+        },
+        "sound": {
+          "$ref": "#/$defs/voicePair"
+        },
+        "slow": {
+          "$ref": "#/$defs/voicePair"
+        },
+        "syllables": {
+          "$ref": "#/$defs/voicePair"
+        }
+      }
+    },
+    "section": {
+      "type": "object",
+      "required": [
+        "key",
+        "name",
+        "lessons"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lessons": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/key"
+            }
+          }
+        }
+      }
+    },
+    "word": {
+      "type": "object",
+      "required": [
+        "key",
+        "learnWord",
+        "phonetics",
+        "translations",
+        "media"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "learnWord": {
+          "type": "string"
+        },
+        "phonetics": {
+          "type": "string"
+        },
+        "translations": {
+          "$ref": "#/$defs/translations"
+        },
+        "media": {
+          "$ref": "#/$defs/media"
+        }
+      }
+    },
+    "sentenceWord": {
+      "type": "object",
+      "required": [
+        "wordKey",
+        "displayIndex",
+        "modifiers"
+      ],
+      "properties": {
+        "wordKey": {
+          "$ref": "#/$defs/key"
+        },
+        "displayIndex": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "modifiers": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "sentence": {
+      "type": "object",
+      "required": [
+        "key",
+        "translations",
+        "words"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "translations": {
+          "$ref": "#/$defs/translations"
+        },
+        "words": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sentenceWord"
+          }
+        }
+      }
+    }
+  }
+}

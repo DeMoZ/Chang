@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Chang.Editor.Content;
+using Chang.Games.Contracts.Tests;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using Word = Chang.Core.Word;
@@ -35,6 +36,24 @@ public class GamesContentExportTests
 
         Assert.That(media, Is.Not.Empty);
         Assert.That(media.Where(path => !File.Exists(Path.Combine(result.Directory, path))), Is.Empty);
+    }
+
+    [Test]
+    public void Export_MatchesContentBaseSchema()
+    {
+        GamesContentExport.Result result = GamesContentExport.Export(_folder);
+        JObject content = JObject.Parse(File.ReadAllText(Path.Combine(result.Directory, "base.json")));
+        var validator = JsonSchemaValidator.FromFile("Assets/Project/Tests/Editor/content-base.schema.json");
+
+        Assert.That(validator.Validate(content), Is.Empty);
+    }
+
+    [Test]
+    public void Schema_RejectsBrokenBase()
+    {
+        var validator = JsonSchemaValidator.FromFile("Assets/Project/Tests/Editor/content-base.schema.json");
+
+        Assert.That(validator.Validate(JObject.Parse("{\"schema\":1,\"contentVersion\":\"XYZ\",\"learnLanguage\":\"th\",\"books\":{\"vocabulary\":[],\"sentences\":[]},\"words\":[{\"key\":\"a\"}],\"sentences\":[]}")), Is.Not.Empty);
     }
 
     [Test]
