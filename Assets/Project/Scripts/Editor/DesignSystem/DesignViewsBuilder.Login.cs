@@ -120,7 +120,7 @@ namespace Chang.Editor.DesignSystem
                 Localize(Q(account, "Buttons|Delete|Label"), "Login.Delete", "Delete account");
                 var logOutBtn = ButtonOn(Q(account, "Buttons|LogOut"));
                 var deleteBtn = ButtonOn(Q(account, "Buttons|Delete"));
-                var closeBtn = ButtonOn(Q(account, "Header|Close"));
+                var closeBtn = ButtonOn(Q(account, "Close"));
 
                 Localize(Q(confirm, "Title"), "Login.DeleteTitle", "Delete account?");
                 Localize(Q(confirm, "Body"), "Login.DeleteConfirm", "All your progress will be lost. This can’t be undone.");

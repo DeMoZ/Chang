@@ -21,6 +21,20 @@ On WebGL the game SHALL offer Google sign-in on the login screen and in the gues
 - **WHEN** the player closes Google's popup without picking an account
 - **THEN** the game stays on the screen it was on, still signed out (or still a guest), and the Google button works again
 
+#### Scenario: Google buttons on staging and production
+- **WHEN** a signed-out player (fresh profile, no saved session) opens `staging.kruchaang.win` (after Cloudflare Access) or `kruchaang.win`, presses **Play** and reaches the login screen, then continues as a guest and opens the profile
+- **THEN** the Google sign-in button is shown on the login screen
+- **AND** the guest card in the profile shows the Google button
+
+#### Scenario: A player signs in with Google on staging and production
+- **WHEN** a player presses the Google button on `staging.kruchaang.win`, `kruchaang.win` or `www.kruchaang.win` and picks a Google account in Google's popup
+- **THEN** the popup closes, with no `redirect_uri_mismatch` or origin error, and the game is signed in with that Google account
+- **AND** the profile shows the player as signed in with Google, not as a guest
+
+#### Scenario: Any Google account can sign in on production
+- **WHEN** a Google account that is not on the consent screen's test user list signs in on `kruchaang.win`
+- **THEN** Google does not block it as an unverified or testing app, and the game is signed in with that account
+
 ### Requirement: Public Google client configuration only
 The game SHALL ship only the public Google Web client ID, one ID shared by all environments. It SHALL NOT contain a Google client secret.
 

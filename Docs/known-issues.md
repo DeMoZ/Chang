@@ -26,7 +26,7 @@ See [build-and-deploy.md](build-and-deploy.md#environments).
 - Empty folders: `Game/PreloaderScreen`, `FSM/GameFSMStates/Vocabulary`, `FSM/GameFSMStates/Sentences`, `Assets/Project/Configs/BookConfigs/Thai`.
 - `PhraseData.cs`, `PhraseConfig.cs`, `LanguageBankConfig`, `PromptsBank` (`ConfigsDepricated`) are leftovers of an older approach.
 - The constant `MIX_WORDS_AMOUNT_IN_LEARN_SELECT_WORD_PAGE` is declared but unused.
-- Unused packages: Mobile Notifications, Adaptive Performance, OpenAI/Azure.AI.OpenAI.
+- Unused packages: Mobile Notifications, Android Logcat, OpenAI/Azure.AI.OpenAI.
 
 ## Other
 
