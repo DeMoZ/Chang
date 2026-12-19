@@ -21,11 +21,11 @@ Every word picture and sound Chang ships (female and male, normal, slow and syll
 - **THEN** it gets the same sound Chang plays for that word
 
 ### Requirement: Versions are immutable and promoted
-A published content version SHALL never change. A new export SHALL publish a new version to dev; staging and production SHALL get a version only by promotion of the version checked in the previous environment, together with Chang's CCD content promotion.
+A published content version SHALL never change. A new export SHALL publish a new version to dev; production (and staging if re-enabled in the release flow) SHALL get a version only by promotion of the checked version from the source environment, together with Chang's CCD content promotion.
 
 #### Scenario: Promotion
-- **WHEN** the owner promotes Chang's content from staging to production
-- **THEN** the production manifest names the same content version staging had, and the files of older versions stay available
+- **WHEN** the owner promotes Chang's content from dev to production
+- **THEN** the production manifest names the same content version dev had, and the files of older versions stay available
 
 ### Requirement: Content stays the source
 The export SHALL be made from the content imported from Google Sheets and the localization sheets, without editing them; a key in the export SHALL be the same key Chang uses.

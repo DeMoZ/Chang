@@ -69,7 +69,7 @@ Tasks marked **(owner)** are Roman's steps (accounts, purchases, dashboards); th
 
 ## 10. Content promotion with Chang's content
 
-- [ ] 10.1 Make **Chang/Content/Promote dev to staging** and **Promote staging to production (live)** also copy the R2 manifest (and version folder) to the next prefix; failures stop the menu with a clear error. Verify: after promoting on a test version, `staging/manifest.json` names the dev version and the old version folder still exists.
+- [ ] 10.1 Make **Chang/Content/Promote dev to production (live)** (matching the #154 `content-release` flow; no staging promotion menu while staging is out of the release flow) also copy the R2 manifest (and version folder) from `dev/` to `production/`; failures stop the menu with a clear error. Verify: after promoting on a test version, `production/manifest.json` names the dev version and the old version folder still exists.
 - [ ] 10.2 Update `Docs/content-pipeline.md` (export for games, R2 layout, versions) and `Docs/build-and-deploy.md` (backend and content URLs per environment, release flow including the games content, the Android WebView plugin, Pages project `mytharmy`). Verify: every menu item named exists in code (grep).
 
 ## 11. Platform, SDK and game to production

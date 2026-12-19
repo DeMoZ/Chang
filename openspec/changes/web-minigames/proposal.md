@@ -13,7 +13,7 @@ Issue: https://github.com/DeMoZ/Chang/issues/132 (minigames). Related: #125–#1
 - Chang **opens a game full screen** and pauses itself: an iframe over the Unity canvas on WebGL and in Telegram (or, per game, a full-page navigation that returns to Chang), an in-app WebView on Android (and iOS later). It hands the game the signed-in player's token, refreshes it on request, and comes back when the game exits. Only Chang and one game run at a time.
 - Chang **stores the profile and the learning progress through the backend** instead of Unity Cloud Save, so progress written by a game is the same progress Chang shows. **BREAKING** (no production users, so no migration): Cloud Save is no longer used; PlayerPrefs stays as the offline copy.
 - **Delete account** removes the player's data from the backend instead of Cloud Save.
-- A **content export** publishes the word and sentence base as versioned JSON and its sounds and pictures as plain files on a CDN, for games to read; it is promoted dev → staging → production with Chang's content.
+- A **content export** publishes the word and sentence base as versioned JSON and its sounds and pictures as plain files on a CDN, for games to read; it is promoted dev → production with Chang's content (matching the `content-release` flow).
 - Chang's learning rules are checked against **shared JSON test vectors** (marks, logs, merge, sentence word hiding, answer check).
 - Docs and an ADR; the privacy policy lists the new server and storage.
 
