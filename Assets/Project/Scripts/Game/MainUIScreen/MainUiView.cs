@@ -26,15 +26,26 @@ namespace Chang
         // [SerializeField] private Button exitButton;
 
         private Action<bool, MainTabType> _onTabChanged;
+        private bool _suppressTabChanged;
 
         public void Init(Action<bool, MainTabType> onTabChanged)
         {
             _onTabChanged = onTabChanged;
         }
 
-        public void Enter()
+        public void Enter(MainTabType tabType)
         {
-            content.gameObject.SetActive(true);
+            _suppressTabChanged = true;
+            try
+            {
+                gameObject.SetActive(true);
+                content.gameObject.SetActive(true);
+                ShowTab(tabType);
+            }
+            finally
+            {
+                _suppressTabChanged = false;
+            }
         }
 
         private void OnEnable()
@@ -92,11 +103,23 @@ namespace Chang
                 _ => vocabularyToggle
             };
             toggle.SetIsOnWithoutNotify(true);
+            foreach (var other in new[] { vocabularyToggle, sentencesToggle, repetitionToggle, gamesToggle, profileToggle })
+            {
+                if (other != toggle)
+                {
+                    other.SetIsOnWithoutNotify(false);
+                }
+            }
             ShowSelectedTab(tabType);
         }
 
         private void OnTabChanged(bool isOn, MainTabType tabType)
         {
+            if (_suppressTabChanged)
+            {
+                return;
+            }
+
             if (isOn)
             {
                 ShowSelectedTab(tabType);

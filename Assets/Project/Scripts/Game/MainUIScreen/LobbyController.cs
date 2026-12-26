@@ -89,9 +89,7 @@ namespace Chang
 
         public void Enter()
         {
-            SetViewActive(true);
-            _view.Enter();
-            _view.ShowTab(_currentTabType);
+            _view.Enter(_currentTabType);
 
             OnToggleSelected(true, _currentTabType);
         }
