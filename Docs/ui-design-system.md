@@ -129,7 +129,7 @@ The import disables (does not delete) a nested component copy that the design mo
 
 ### Login
 
-`LoginView` (built by `BuildLogin`) carries `LogInView` of the `DMZ.Legacy.LoginScreen` submodule. The design draws only the first step (sign in with a name / continue as a guest); the signed-in panel is the design's `AccountCard / Default` (title and ✕ in the top row, Delete account and Log out below, so ✕ is never over Delete) with `AccountCard / Confirm` for the deletion; the name and password form is a card made of the design components: the Dialog card, TextField, the Segmented control (Log in / Sign up, painted after the toggles by `ToggleSelection`) and buttons. The validation and server messages are still the submodule's English texts.
+`LoginView` (built by `BuildLogin`) carries `LogInView` of the `DMZ.Legacy.LoginScreen` submodule. The design draws only the first step (sign in with a name / continue as a guest); the signed-in panel is the design's `AccountCard / Default` (title and ✕ in the top row, Delete account and Log out below, so ✕ is never over Delete) with `AccountCard / Confirm` for the deletion (`Confirm` includes a vertical `ContentSizeFitter` and a hidden wrapping `ConfirmStatusLbl` between `Body` and `Buttons` for delete errors); the name and password form is a card made of the design components: the Dialog card, TextField, the Segmented control (Log in / Sign up, painted after the toggles by `ToggleSelection`) and buttons. Server status messages are localized via `LocalizationService` through the formatter passed to `LogInView.Init` (with English fallbacks until added to `Lobby`), while input validation hints stay in the submodule.
 
 ### Texts
 
@@ -180,7 +180,7 @@ The design shows these, the game has no data or logic for them yet (step 3). The
 
 ## Tests
 
-EditMode tests live in `Assets/Project/Tests/EditMode` (`Chang.Tests.EditMode`). The game code has no asmdef, so the tests read the generated view prefabs through `SerializedObject`. Run them with `unity test <project> --mode EditMode` or in Window → General → Test Runner. `LoginViewPrefabTests` checks the account-view buttons after a rebuild. `DynamicFontAssetTests` checks that the dynamic font assets are committed fully cleared and that the removed `PromptLightThai` font is not referenced (see [Fonts](#fonts)).
+EditMode tests live in `Assets/Project/Tests/EditMode` (`Chang.Tests.EditMode`). The game code has no asmdef, so the tests read the generated view prefabs through `SerializedObject`. Run them with `unity test <project> --mode EditMode` or in Window → General → Test Runner. `LoginViewPrefabTests` checks the account-view buttons and delete-confirmation error label/layout after a rebuild; `LoginViewStatusTests` checks `LogInView` status routing, clearing, and response formatting in EditMode. `DynamicFontAssetTests` checks that the dynamic font assets are committed fully cleared and that the removed `PromptLightThai` font is not referenced (see [Fonts](#fonts)).
 
 ## Fonts
 

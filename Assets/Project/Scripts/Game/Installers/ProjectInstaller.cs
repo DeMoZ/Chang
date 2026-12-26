@@ -59,7 +59,7 @@ namespace Chang
             {
                 Debug.LogError("LogInView not found in the scene.");
             }
-            logInView.Init(loginModel);
+            logInView.Init(loginModel, FormatLoginResponse);
             
             var providers = new IExternalSignInProvider[]
             {
@@ -68,6 +68,19 @@ namespace Chang
             var loginController = new LogInController(loginModel, AppEnvironment.Current, providers);
             Container.BindInstances(loginModel);
             Container.BindInterfacesAndSelfTo<LogInController>().FromInstance(loginController).AsSingle();
+        }
+
+        private static string FormatLoginResponse(ResponseType responseType)
+        {
+            return responseType switch
+            {
+                ResponseType.DeleteFailed => LocalizationService.Localize("Login.DeleteFailed", "Couldn’t delete account. Check your connection and try again."),
+                ResponseType.Error => LocalizationService.Localize("Login.Error", "Something went wrong. Please try again."),
+                ResponseType.ExistsAlready => LocalizationService.Localize("Login.ExistsAlready", "This name is already taken."),
+                ResponseType.InvalidPassword => LocalizationService.Localize("Login.InvalidPassword", "Invalid name or password."),
+                ResponseType.Success => LocalizationService.Localize("Login.Success", "Success"),
+                _ => string.Empty
+            };
         }
 
         private void OnApplicationPause(bool pauseStatus)
