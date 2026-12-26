@@ -24,7 +24,7 @@
 - **Build info:** on every player build `OnBuildPreprocesses` (LoginScreen submodule, `BuildConfig/Editor/`) writes the version and the current date to `Assets/Resources/BuildInfo/BuildInfo.asset`, creating it if missing. The asset is generated and in `.gitignore`. `ShowBuildVersion` (prefab `BuildVersionData`: Profile view, Bootstrap, Reboot) loads it with `Resources.Load` and shows `build: <Application.version>` and `date: <build date>`, or `date: editor` when no build has been made yet.
 - There is no CI and no command-line build script.
 
-<!-- TODO: Android store build (AAB, upload key, version code) is not settled yet. -->
+<!-- TODO: Android store build (AAB, Play App Signing, version code) is not settled yet; APK signing is set up. -->
 
 ## Environments
 
@@ -188,7 +188,7 @@ Content per platform and environment:
 | `Android` | the same with the Android build target | the same with the Android target | Android APK: environment written into the build; Editor with the Android target |
 | `StandaloneOSX` | the same with the macOS build target | the same with the macOS target | Editor with the macOS target |
 
-Each platform goes through `dev` → `production` on its own: Chang/Content and the bucket always follow the **active build target**, so switch the target before Build & Release or Promote. APKs also carry local bundles, so a content promote needs APKs built from the same build (not covered by this change).
+Each platform goes through `dev` → `production` on its own: Chang/Content and the bucket always follow the **active build target**, so switch the target before Build & Release or Promote. APKs also carry local bundles, so a content promote needs APKs built from the same content build.
 
 **Android builds.** An app has no page hostname, so the environment is fixed at build time:
 
@@ -197,7 +197,24 @@ Each platform goes through `dev` → `production` on its own: Chang/Content and 
 - the catalog name comes from the last content build of the platform (see [Content builds](#content-builds)), so run Build & Release with the Android target before the first Android build of a new version;
 - install on a device: `adb install -r "Builds/Android/Chang-<version>-<environment>.apk"`. The Unity log shows `AppEnvironment: <environment>, bucket Android <id>, badge <badge>`.
 
-Release: Build & Release Android content to `dev` → test the `(dev)` APK → promote to `production` → the `(production)` build goes to the stores. The store build (AAB, signing, version code) is not set up yet.
+Release: Build & Release Android content to `dev` → test the `(dev)` APK → build the `(production)` APK from the same content build (no Build & Release in between) → **Promote dev to production (live)** → check the badges and the `(production)` APK. APK signing is set up (see [Android signing](#android-signing)); the store build (AAB, version code, Play App Signing) is not set up yet.
+
+#### Android signing
+
+Every Android APK build type (`dev`, `staging`, `production`) is signed with the custom keystore `Assets/Project/Scripts/Utilities/ChangExternal/AndroidKeystore/developer.keystore` (private submodule), alias `dev`, PKCS12 (one password for both store and key).
+
+- **Password storage:** kept in Apple Passwords (`Chang Android keystore`) and in the macOS login Keychain item `chang-android-keystore`.
+- **Automatic read:** the **Chang/Build/Android APK** menu items (including from a terminal via `unity command menu --project-path . "Chang/Build/Android APK (dev)"`) read the Keychain item automatically (`AndroidKeystorePassword.cs`) when the Editor password fields are empty, keep it only in memory for the Editor session, and never write it to disk or log it.
+- **Typed passwords:** passwords entered in **Project Settings → Player → Android → Publishing Settings** are used as they are; this is also the way to sign a Build Profiles build or on a non-macOS Editor.
+- **New Mac setup:** add the Keychain item once (prompts for the password twice; add `-U` to update an existing item):
+  ```bash
+  security add-generic-password -a "$USER" -s chang-android-keystore -T /usr/bin/security -w
+  ```
+- **Lost password:** before any store release, remove the old file in `ChangExternal/AndroidKeystore/`, create a new keystore with `keytool -genkeypair -keystore developer.keystore -storetype PKCS12 -alias dev -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Roman Kolychev"`, and register its SHA-1 as a new Android OAuth client in Google Cloud; after a Google Play release, request an upload-key reset in Google Play Console (Play App Signing).
+- **Read an APK's signing SHA-1** (no password needed, using `apksigner` from `build-tools` of Unity's Android SDK):
+  ```bash
+  "/Applications/Unity/Hub/Editor/6000.3.12f1/PlaybackEngines/AndroidPlayer/SDK/build-tools/36.0.0/apksigner" verify --print-certs "Builds/Android/Chang-<version>-<environment>.apk"
+  ```
 
 **Testing an environment:**
 
@@ -250,7 +267,7 @@ The start/loading screen fonts are made by `Tools/PageArt/fonts.sh`, see [Start 
 ### Not done yet
 
 - build number check on mobile (open the store on mismatch): [#104](https://github.com/DeMoZ/Chang/issues/104);
-- Android store build (AAB, signing, version code).
+- Android store build (AAB, Play App Signing, version code); APK signing is set up (see [Android signing](#android-signing)).
 
 ## Main dependencies
 
