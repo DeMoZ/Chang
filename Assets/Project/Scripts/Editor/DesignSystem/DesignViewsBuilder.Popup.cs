@@ -66,6 +66,7 @@ namespace Chang.Editor.DesignSystem
                 text.alignment = TextAlignmentOptions.Left;
                 text.textWrappingMode = TextWrappingModes.NoWrap;
                 text.raycastTarget = false;
+                PenpotUiBuilder.EnsureFontFeatures(text);
 
                 var inputField = GetOrAdd<TMP_InputField>(field);
                 inputField.textViewport = area;
@@ -125,6 +126,7 @@ namespace Chang.Editor.DesignSystem
             text.textWrappingMode = TextWrappingModes.Normal;
             text.alignment = TextAlignmentOptions.Center;
             text.raycastTarget = false;
+            PenpotUiBuilder.EnsureFontFeatures(text);
             var le = GetOrAdd<LayoutElement>(root);
             le.flexibleWidth = 1f;
             return text;
