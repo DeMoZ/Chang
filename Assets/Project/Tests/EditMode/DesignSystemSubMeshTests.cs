@@ -40,7 +40,8 @@ namespace Chang.Tests.EditMode
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ProfileViewPrefabPath);
             Assert.IsNotNull(prefab, ProfileViewPrefabPath);
 
-            var root = Track(Object.Instantiate(prefab));
+            var canvas = Track(new GameObject("TestCanvas", typeof(Canvas)));
+            var root = Track(Object.Instantiate(prefab, canvas.transform));
             var profileView = FindComponent(root, "ProfileView");
             Assert.IsNotNull(profileView, "ProfileView component");
 
@@ -69,6 +70,7 @@ namespace Chang.Tests.EditMode
 
             Invoke(selection, "Select", 0);
 
+            Canvas.ForceUpdateCanvases();
             maleThai.ForceMeshUpdate(true, true);
             femaleThai.ForceMeshUpdate(true, true);
 
@@ -139,16 +141,22 @@ namespace Chang.Tests.EditMode
             Invoke(selection, "Select", 0);
             Assert.IsTrue(subMeshGo.activeSelf, "TMP_SubMeshUI active after Select(0)");
             Assert.AreEqual(Color.white, subMesh.color, "TMP_SubMeshUI color after Select(0)");
+            Assert.AreEqual(Color.red, label0.color, "label0 color after Select(0)");
+            Assert.AreEqual(Color.blue, label1.color, "label1 color after Select(0)");
             Assert.IsTrue(check.activeSelf, "Check active after Select(0)");
 
             Invoke(selection, "Select", 1);
             Assert.IsTrue(subMeshGo.activeSelf, "TMP_SubMeshUI active after Select(1)");
             Assert.AreEqual(Color.white, subMesh.color, "TMP_SubMeshUI color after Select(1)");
+            Assert.AreEqual(Color.blue, label0.color, "label0 color after Select(1)");
+            Assert.AreEqual(Color.red, label1.color, "label1 color after Select(1)");
             Assert.IsFalse(check.activeSelf, "Check hidden after Select(1)");
 
             Invoke(selection, "Select", 0);
             Assert.IsTrue(subMeshGo.activeSelf, "TMP_SubMeshUI active after second Select(0)");
             Assert.AreEqual(Color.white, subMesh.color, "TMP_SubMeshUI color after second Select(0)");
+            Assert.AreEqual(Color.red, label0.color, "label0 color after second Select(0)");
+            Assert.AreEqual(Color.blue, label1.color, "label1 color after second Select(0)");
             Assert.IsTrue(check.activeSelf, "Check active again after second Select(0)");
         }
 
