@@ -17,6 +17,11 @@ namespace Chang.Tests.EditMode
         private static readonly string[] KnownFonts =
         {
             ProjectFonts + "Charmonman-Bold SDF.asset",
+            ProjectFonts + "NotoSansJP-Fallback SDF.asset",
+            ProjectFonts + "NotoSansKR-Fallback SDF.asset",
+            ProjectFonts + "NotoSansLao-Fallback SDF.asset",
+            ProjectFonts + "NotoSansSC-Fallback SDF.asset",
+            ProjectFonts + "NotoSansTC-Fallback SDF.asset",
             ProjectFonts + "NotoSansThaiLooped-Bold SDF.asset",
             ProjectFonts + "NotoSansThaiLooped-Medium SDF.asset",
             ProjectFonts + "NotoSansThaiLooped-Regular SDF.asset",
