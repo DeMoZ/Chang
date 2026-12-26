@@ -116,8 +116,9 @@ namespace Chang.Editor.Build
 
                 if (!process.WaitForExit(TimeoutMilliseconds))
                 {
-                    process.Kill();
                     exitCode = -2;
+                    process.Kill();
+                    process.WaitForExit(5000);
                     return false;
                 }
 

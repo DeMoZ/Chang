@@ -10,6 +10,7 @@ namespace Chang.Editor.Tests
         [TestCase("p w \n", "p w ")]
         [TestCase("", null)]
         [TestCase("\n", null)]
+        [TestCase("\r\n", null)]
         [TestCase(null, null)]
         public void ParseSecurityOutput_ReturnsPassword(string stdout, string expected)
         {
@@ -17,6 +18,7 @@ namespace Chang.Editor.Tests
         }
 
         [TestCase(false, "test-password", "test-password", false)]
+        [TestCase(false, "", "", false)]
         [TestCase(true, "test-password", "test-password", false)]
         [TestCase(true, "test-password", "", true)]
         [TestCase(true, "", "test-password", true)]

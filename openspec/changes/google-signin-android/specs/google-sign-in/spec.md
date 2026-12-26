@@ -32,4 +32,5 @@ On Android the game SHALL offer Google sign-in on the login screen and in the gu
 
 #### Scenario: The signing key is not registered
 - **WHEN** the APK is signed with a key whose SHA-1 has no Android client in the game's Google Cloud project and the player presses the Google button
-- **THEN** the game shows the sign-in error status and stays signed out (or still a guest), and the Google button can be pressed again
+- **THEN** the game stays signed out (or still a guest) and the Google button can be pressed again
+- **AND** when Credential Manager returns a non-cancellation error, the game shows the sign-in error status (on Android 13 and older, Play Services returns status `16` / `RESULT_CANCELED`, which `credentials-play-services-auth:1.3.0` maps to `GetCredentialCancellationException` with no error banner)
