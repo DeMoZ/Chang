@@ -152,6 +152,7 @@ Penpot draws element states as component variants. `DesignStates` switches an el
 
 Groups without variants (Repeat mode segments, politeness options, mascot editor tabs and tiles) use `DesignSelection`: it takes the look of the item drawn as selected and of an item drawn as normal and paints the selection.
 Helper layers (`#bg`, `#stroke`…) are matched by name and content layers by order, and a layer the look doesn't have is hidden — so the selected tab loses its outline and only the selected tile shows the check mark.
+`DesignSelection` and `DesignStates` ignore runtime-generated `TMP_SubMeshUI` children so fallback glyphs (for example `·` in Thai text or Cyrillic in `Prompt` labels) remain visible across repaints.
 
 ### Mascot
 
@@ -180,7 +181,7 @@ The design shows these, the game has no data or logic for them yet (step 3). The
 
 ## Tests
 
-EditMode tests live in `Assets/Project/Tests/EditMode` (`Chang.Tests.EditMode`). The game code has no asmdef, so the tests read the generated view prefabs through `SerializedObject`. Run them with `unity test <project> --mode EditMode` or in Window → General → Test Runner. `LoginViewPrefabTests` checks the account-view buttons after a rebuild. `DynamicFontAssetTests` checks that the dynamic font assets are committed fully cleared and that the removed `PromptLightThai` font is not referenced (see [Fonts](#fonts)).
+EditMode tests live in `Assets/Project/Tests/EditMode` (`Chang.Tests.EditMode`). The game code has no asmdef, so the tests read the generated view prefabs through `SerializedObject`. Run them with `unity test <project> --mode EditMode` or in Window → General → Test Runner. `LoginViewPrefabTests` checks the account-view buttons after a rebuild. `DynamicFontAssetTests` checks that the dynamic font assets are committed fully cleared and that the removed `PromptLightThai` font is not referenced (see [Fonts](#fonts)). `DesignSystemSubMeshTests` checks that `DesignSelection` and `DesignStates` keep runtime `TMP_SubMeshUI` fallback children active across repaints.
 
 ## Fonts
 
