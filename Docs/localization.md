@@ -37,3 +37,7 @@ Defined in `Scripts/ProjectEnums.cs`.
 ## Viewing CSVs in the Editor
 
 **Chang/Utilities/Localization/Create Sheet View** creates a `LocalizationSheetView` asset. It shows the keys as a tree and reports duplicates and missing columns. Existing viewer assets are in `Assets/Project/Configs/LocalizatioinViewer/`.
+
+## Script coverage
+
+Simplified Chinese, Traditional Chinese, Japanese, Korean, and Lao are covered by subsetted Noto Sans fallback TTFs generated from `Assets/Project/Resources/LanguagesConfig.asset` and `Assets/Resources/Localization/*.csv`; see [UI design system — Fonts](ui-design-system.md#fonts). After downloading updated sheets from Google Sheets, re-run `python3 Tools/Fonts/subset_fallbacks.py` (and `python3 Tools/Fonts/subset_fallbacks.py --check`) and run `LanguageFontCoverageTests` in EditMode so any newly added CJK or Hangul characters are included.

@@ -152,6 +152,7 @@ Penpot draws element states as component variants. `DesignStates` switches an el
 
 Groups without variants (Repeat mode segments, politeness options, mascot editor tabs and tiles) use `DesignSelection`: it takes the look of the item drawn as selected and of an item drawn as normal and paints the selection.
 Helper layers (`#bg`, `#stroke`…) are matched by name and content layers by order, and a layer the look doesn't have is hidden — so the selected tab loses its outline and only the selected tile shows the check mark.
+`DesignSelection` and `DesignStates` ignore runtime-generated `TMP_SubMeshUI` children so fallback glyphs (for example `·` in Thai text or Cyrillic in `Prompt` labels) remain visible across repaints.
 
 ### Mascot
 
@@ -180,7 +181,7 @@ The design shows these, the game has no data or logic for them yet (step 3). The
 
 ## Tests
 
-EditMode tests live in `Assets/Project/Tests/EditMode` (`Chang.Tests.EditMode`). The game code has no asmdef, so the tests read the generated view prefabs through `SerializedObject`. Run them with `unity test <project> --mode EditMode` or in Window → General → Test Runner. `LoginViewPrefabTests` checks the account-view buttons and delete-confirmation error label/layout after a rebuild; `LoginViewStatusTests` checks `LogInView` status routing, clearing, and response formatting in EditMode. `DynamicFontAssetTests` checks that the dynamic font assets are committed fully cleared and that the removed `PromptLightThai` font is not referenced (see [Fonts](#fonts)).
+EditMode tests live in `Assets/Project/Tests/EditMode` (`Chang.Tests.EditMode`). The game code has no asmdef, so the tests read the generated view prefabs through `SerializedObject`. Run them with `unity test <project> --mode EditMode` or in Window → General → Test Runner. `LoginViewPrefabTests` checks the account-view buttons and delete-confirmation error label/layout after a rebuild; `LoginViewStatusTests` checks `LogInView` status routing, clearing, and response formatting in EditMode. `DynamicFontAssetTests` checks that the dynamic font assets are committed fully cleared and that the removed `PromptLightThai` font is not referenced (see [Fonts](#fonts)). `DesignSystemSubMeshTests` checks that `DesignSelection` and `DesignStates` keep runtime `TMP_SubMeshUI` fallback children active across repaints. `TmpFontFeaturesTests` checks that `TMP Settings.asset` and all TMP text components in prefabs and scenes enable `kern`, `mark`, and `mkmk` with no unintended `m_ActiveFontFeatures` overrides, and that `PenpotUiBuilder.EnsureFontFeatures` preserves them (see [Active font features](#active-font-features)). `LanguageFontCoverageTests` checks that every enabled language name and every enabled localization CSV column is covered by the configured TMP font and global fallback chain, and that no global fallback font contains Cyrillic.
 
 ## Fonts
 
@@ -196,3 +197,25 @@ The TMP font assets in `Assets/Project/Fonts/Resources/Fonts & Materials` and TM
 - None of the project fonts has Cyrillic. Russian text falls back to TMP's default font `LiberationSans SDF` and its dynamic `LiberationSans SDF - Fallback`.
 - A new dynamic font asset needs **Clear Dynamic Data On Build** on; commit it after opening and quitting the Editor once.
 - The old `PromptLightThai SDF` (Prompt Light, `Assets/Project/Fonts/Prompt/Thai/`) was removed in #155. The older prefabs in `Assets/Project/Prefabs/` that used it now use `Prompt-Regular SDF` with its own material; the design system has no Light weight.
+
+### Active font features
+
+`Assets/TextMesh Pro/Resources/TMP Settings.asset` and all serialized TextMesh Pro text components enable `kern`, `mark`, and `mkmk` (`m_ActiveFontFeatures: 6e72656b6b72616d6b6d6b6d`, with `liga` kept off) so Thai tone marks lift above upper vowels instead of overlapping them. `PenpotUiBuilder.EnsureFontFeatures` and `DesignViewsBuilder` preserve these features on regeneration without adding spurious prefab overrides, including on texts under inactive parents such as `StatusBar`.
+
+### Fallback fonts (CJK and Lao)
+
+`Assets/TextMesh Pro/Resources/TMP Settings.asset` lists five global dynamic fallback font assets in `m_fallbackFontAssets` (order: SC → TC → JP → KR → Lao), backed by SIL Open Font License Noto Sans TTFs in `Assets/Project/Fonts/Fallback/` (`OFL.txt` included alongside them):
+
+- `NotoSansSC-Fallback SDF.asset` (`NotoSansSC-Regular-Subset.ttf`, 548 code points / 567 glyphs, 147,264 B raw / 95,344 B Brotli)
+- `NotoSansTC-Fallback SDF.asset` (`NotoSansTC-Regular-Subset.ttf`, 209 code points / 210 glyphs, 79,228 B raw / 50,479 B Brotli)
+- `NotoSansJP-Fallback SDF.asset` (`NotoSansJP-Regular-Subset.ttf`, 256 code points / 537 glyphs, 161,512 B raw / 79,789 B Brotli)
+- `NotoSansKR-Fallback SDF.asset` (`NotoSansKR-Regular-Subset.ttf`, 380 code points / 381 glyphs, 58,348 B raw / 29,188 B Brotli)
+- `NotoSansLao-Fallback SDF.asset` (`NotoSansLao-Regular.ttf`, full static Regular instanced `wdth=100,wght=400`, 421 code points / 464 glyphs, 48,264 B raw / 24,128 B Brotli)
+
+Key rules and measured impact:
+
+- **Script ownership:** the four CJK subsets exclude every code point already covered by `Prompt`, `NotoSansThaiLooped`, and `LiberationSans`, and are mutually disjoint. All five fallback TTFs contain zero Cyrillic (`U+0400`–`U+04FF`), so Russian continues to resolve to `LiberationSans SDF - Fallback`. `LanguageFontCoverageTests.GlobalFallbackFonts_DoNotOverlapCyrillic` enforces this.
+- **Dynamic clearing (#155):** all five SDF assets are dynamic, have **Clear Dynamic Data On Build**, **Multi Atlas Textures**, and **Get Font Features** enabled, are committed fully cleared (1×1 atlas, empty tables), and are listed in `DynamicFontAssetTests.KnownFonts` (15 assets total).
+- **WebGL size impact:** measured Development `.data` grew from `13,761,210 B` to `14,118,938 B` (**+357,728 B / +349.3 KB uncompressed**; the five TTFs total `494,616 B` raw and `278,928 B` / ~272 KB Brotli standalone). The exact Release `.data.br` delta will be confirmed during the `dev.kruchaang.win` check. All five dynamic SDF assets ship at `1.9 kb` each in the build report.
+- **Regenerating subsets:** after downloading updated sheets from Google Sheets or changing enabled languages in `LanguagesConfig.asset`, run `python3 Tools/Fonts/subset_fallbacks.py` (uses `hb-subset`), verify with `python3 Tools/Fonts/subset_fallbacks.py --check`, and run `LanguageFontCoverageTests` in EditMode. No SDF asset recreation is needed as long as the TTF GUIDs stay unchanged.
+- **Disabled Hindi (`हिन्दी`):** kept `Enabled: 0` and excluded from standard TMP fallback fonts because Devanagari requires Indic complex text shaping (reordering left-side vowel `ि` U+093F and forming the `न्द` conjunct via Unity 6's HarfBuzz-based Advanced Text Generator).

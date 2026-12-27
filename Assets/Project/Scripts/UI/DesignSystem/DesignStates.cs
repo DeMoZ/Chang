@@ -149,6 +149,11 @@ namespace Chang.UI.DesignSystem
             var seen = new Dictionary<string, int>();
             foreach (Transform child in parent)
             {
+                if (child.TryGetComponent<TMP_SubMeshUI>(out _))
+                {
+                    continue;
+                }
+
                 seen.TryGetValue(child.name, out var n);
                 seen[child.name] = n + 1;
                 var path = prefix + "/" + child.name + (n > 0 ? "#" + n : "");
