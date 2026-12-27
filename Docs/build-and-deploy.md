@@ -20,11 +20,9 @@
 ## What exists today
 
 - **Content:** Addressables are built with **Build & Release** into the `CCDBuildData` folder and uploaded to CCD (environment `dev`, badge `live`, assigned by the tooling); see [Content builds](#content-builds). The Addressables profile is in CCD **Automatic** mode: the bucket is the one named after the build target (`WebGL`, `Android`, `StandaloneOSX`), so content of different platforms does not overwrite each other.
-- **Client:** **Chang/Build/WebGL Release** and **Chang/Build/WebGL Development** (`Assets/Project/Scripts/Editor/Build/WebGLBuild.cs`) build WebGL to `Builds/WebGL/Chang`. **Chang/Build/Android APK (dev / staging / production)** (`AndroidBuild.cs`) builds an APK for one environment to `Builds/Android`; see [Android and Editor](#android-and-editor). **DMZ/Build Data Window** shows the version and the last build date and can increment the version (`bundleVersion`).
+- **Client:** **Chang/Build/WebGL Release** and **Chang/Build/WebGL Development** (`Assets/Project/Scripts/Editor/Build/WebGLBuild.cs`) build WebGL to `Builds/WebGL/Chang`. **Chang/Build/Android APK (dev / staging / production)** and **Chang/Build/Android AAB (production)** (`AndroidBuild.cs`) build Android APKs and the Google Play App Bundle to `Builds/Android`; **Chang/Build/Increment Android Version Code** bumps `AndroidBundleVersionCode`; see [Android and Editor](#android-and-editor). **DMZ/Build Data Window** shows the version and the last build date and can increment the version (`bundleVersion`).
 - **Build info:** on every player build `OnBuildPreprocesses` (LoginScreen submodule, `BuildConfig/Editor/`) writes the version and the current date to `Assets/Resources/BuildInfo/BuildInfo.asset`, creating it if missing. The asset is generated and in `.gitignore`. `ShowBuildVersion` (prefab `BuildVersionData`: Profile view, Bootstrap, Reboot) loads it with `Resources.Load` and shows `build: <Application.version>` and `date: <build date>`, or `date: editor` when no build has been made yet.
 - There is no CI and no command-line build script.
-
-<!-- TODO: Android store build (AAB, Play App Signing, version code) is not settled yet; APK signing is set up. -->
 
 ## Environments
 
@@ -185,26 +183,28 @@ Content per platform and environment:
 | Platform (bucket) | Built and released | Promoted | Loaded by |
 |---|---|---|---|
 | `WebGL` | Chang/Content/Build & Release to dev with the WebGL build target | Chang/Content/Promote … (WebGL target) | WebGL player: environment by hostname; Editor with the WebGL target |
-| `Android` | the same with the Android build target | the same with the Android target | Android APK: environment written into the build; Editor with the Android target |
+| `Android` | the same with the Android build target | the same with the Android target | Android build (APK or AAB): environment written into the build; Editor with the Android target |
 | `StandaloneOSX` | the same with the macOS build target | the same with the macOS target | Editor with the macOS target |
 
-Each platform goes through `dev` → `production` on its own: Chang/Content and the bucket always follow the **active build target**, so switch the target before Build & Release or Promote. APKs also carry local bundles, so a content promote needs APKs built from the same content build.
+Each platform goes through `dev` → `production` on its own: Chang/Content and the bucket always follow the **active build target**, so switch the target before Build & Release or Promote. Android builds (APKs and AABs) also carry local bundles, so a content promote needs Android builds made from the same content build.
 
-**Android builds.** An app has no page hostname, so the environment is fixed at build time:
+**Android builds.** An app has no page hostname, so the environment is fixed at build time. Android uses the **IL2CPP** scripting backend targeting both `armeabi-v7a` and `arm64-v8a` (`AndroidTargetArchitectures: 3`) for APKs and AABs:
 
-- **Chang/Build/Android APK (dev)** (development build), **(staging)**, **(production)** build `Builds/Android/Chang-<version>-<environment>.apk`;
+- **Chang/Build/Android APK (dev)** (development build), **(staging)**, **(production)** build `Builds/Android/Chang-<version>-<environment>.apk` with native debug symbols disabled;
+- **Chang/Build/Android AAB (production)** builds the Google Play release bundle `Builds/Android/Chang-<version>-production.aab` (`BuildOptions.None`, `AppEnvironment.Production`) with public native debug symbols (`SymbolTable` / `Zip`) for Play Console crash symbolication;
+- **Chang/Build/Increment Android Version Code** increments `AndroidBundleVersionCode` in `ProjectSettings/ProjectSettings.asset` by 1 and saves it (normal builds never mutate the version code, and every build log prints both `bundleVersion` and `bundleVersionCode`);
 - `PlayerBuildEnvironment` (a build preprocessor, `Assets/Project/Scripts/Editor/Build/`) writes the environment into `Assets/Resources/BuildInfo/AppEnvironment.txt` before every player build; `AppEnvironment` reads it at start. The file is generated and in `.gitignore` (the `BuildInfo` folder). A build started from the Build Profiles window gets `dev`;
 - the catalog name comes from the last content build of the platform (see [Content builds](#content-builds)), so run Build & Release with the Android target before the first Android build of a new version;
-- install on a device: `adb install -r "Builds/Android/Chang-<version>-<environment>.apk"`. The Unity log shows `AppEnvironment: <environment>, bucket Android <id>, badge <badge>`.
+- install an APK on a device: `adb install -r "Builds/Android/Chang-<version>-<environment>.apk"`. The Unity log shows `AppEnvironment: <environment>, bucket Android <id>, badge <badge>`.
 
-Release: Build & Release Android content to `dev` → test the `(dev)` APK → build the `(production)` APK from the same content build (no Build & Release in between) → **Promote dev to production (live)** → check the badges and the `(production)` APK. APK signing is set up (see [Android signing](#android-signing)); the store build (AAB, version code, Play App Signing) is not set up yet.
+Store release flow: bump `bundleVersion` (**DMZ/Build Data Window**) and run **Chang/Build/Increment Android Version Code** → Build & Release Android content to `dev` → test the `(dev)` APK on device → run **Chang/Build/Android AAB (production)** from the same content build (no Build & Release in between) → **Promote dev to production (live)** → upload the `.aab` (and symbols if not embedded) to Google Play Console. See [Android signing](#android-signing) for signing and local AAB checks. Play Console setup and the Play App Signing OAuth client are tracked in [#146](https://github.com/DeMoZ/Chang/issues/146).
 
 #### Android signing
 
-Every Android APK build type (`dev`, `staging`, `production`) is signed with the custom keystore `Assets/Project/Scripts/Utilities/ChangExternal/AndroidKeystore/developer.keystore` (private submodule), alias `dev`, PKCS12 (one password for both store and key).
+Every Android build (`dev`, `staging`, `production` APKs and the production AAB) is signed with the custom keystore `Assets/Project/Scripts/Utilities/ChangExternal/AndroidKeystore/developer.keystore` (private submodule), alias `dev`, PKCS12 (one password for both store and key). For Google Play App Signing this key acts as the **upload key**; Google Play manages the separate app signing key used for player installs.
 
 - **Password storage:** kept in Apple Passwords (`Chang Android keystore`) and in the macOS login Keychain item `chang-android-keystore`.
-- **Automatic read:** the **Chang/Build/Android APK** menu items (including from a terminal via `unity command menu --project-path . "Chang/Build/Android APK (dev)"`) read the Keychain item automatically (`AndroidKeystorePassword.cs`) when the Editor password fields are empty, keep it only in memory for the Editor session, and never write it to disk or log it.
+- **Automatic read:** the **Chang/Build/Android APK** and **Chang/Build/Android AAB (production)** menu items (including from a terminal via `unity command menu --project-path . "Chang/Build/Android AAB (production)"`) read the Keychain item automatically (`AndroidKeystorePassword.cs`) when the Editor password fields are empty, keep it only in memory for the Editor session, and never write it to disk or log it.
 - **Typed passwords:** passwords entered in **Project Settings → Player → Android → Publishing Settings** are used as they are; this is also the way to sign a Build Profiles build or on a non-macOS Editor.
 - **New Mac setup:** add the Keychain item once (prompts for the password twice; add `-U` to update an existing item):
   ```bash
@@ -214,6 +214,13 @@ Every Android APK build type (`dev`, `staging`, `production`) is signed with the
 - **Read an APK's signing SHA-1** (no password needed, using `apksigner` from `build-tools` of Unity's Android SDK):
   ```bash
   "/Applications/Unity/Hub/Editor/6000.3.12f1/PlaybackEngines/AndroidPlayer/SDK/build-tools/36.0.0/apksigner" verify --print-certs "Builds/Android/Chang-<version>-<environment>.apk"
+  ```
+- **Verify a production AAB locally** (signature, upload-key certificate SHA-1, bundle structure, and native libs):
+  ```bash
+  jarsigner -verify -verbose -certs "Builds/Android/Chang-<version>-production.aab"
+  keytool -printcert -jarfile "Builds/Android/Chang-<version>-production.aab"
+  bundletool validate --bundle="Builds/Android/Chang-<version>-production.aab"
+  unzip -l "Builds/Android/Chang-<version>-production.aab" | grep -E "libil2cpp\.so|debugsymbols"
   ```
 
 **Testing an environment:**
@@ -267,7 +274,7 @@ The start/loading screen fonts are made by `Tools/PageArt/fonts.sh`, see [Start 
 ### Not done yet
 
 - build number check on mobile (open the store on mismatch): [#104](https://github.com/DeMoZ/Chang/issues/104);
-- Android store build (AAB, Play App Signing, version code); APK signing is set up (see [Android signing](#android-signing)).
+- Google Play Console setup, first AAB upload, Play App Signing enrollment, and registering the Play App Signing Android OAuth client: [#146](https://github.com/DeMoZ/Chang/issues/146).
 
 ## Main dependencies
 
