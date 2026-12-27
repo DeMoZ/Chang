@@ -22,27 +22,31 @@ namespace Chang
         private readonly GameBus _gameBus;
         private readonly RepetitionView _view;
         private readonly RepetitionService _repetitionService;
+        private readonly WordDetailSheetController _wordDetailSheetController;
 
         [Inject]
         public RepetitionController(
             ProfileService profileService,
             GameBus gameBus,
             RepetitionView view,
-            RepetitionService repetitionService)
+            RepetitionService repetitionService,
+            WordDetailSheetController wordDetailSheetController)
         {
             _profileService = profileService;
             _gameBus = gameBus;
             _view = view;
             _repetitionService = repetitionService;
+            _wordDetailSheetController = wordDetailSheetController;
         }
 
         public void Dispose()
         {
+            _wordDetailSheetController.Close();
         }
 
         public void Init(Action onRepeatWordsClick, Action onRepeatSentencesClick, Action onRepeatMixedClick)
         {
-            _view.Init(onRepeatWordsClick, onRepeatSentencesClick, onRepeatMixedClick);
+            _view.Init(onRepeatWordsClick, onRepeatSentencesClick, onRepeatMixedClick, OnItemClick);
         }
 
         public async UniTask SetAsync(CancellationToken ct)
@@ -67,6 +71,11 @@ namespace Chang
 
         public void SetViewActive(bool active)
         {
+            if (!active)
+            {
+                _wordDetailSheetController.Close();
+            }
+
             _view.gameObject.SetActive(active);
         }
 
@@ -75,7 +84,7 @@ namespace Chang
             Word word = _gameBus.Words[key];
             VocabularyQuestLog log = _profileService.VocabularyProgress.Log[key];
 
-            return new RepetitionLogItem(word.LearnWord, word.Translation, log.Mark, log.Log.Count, log.UtcTime, log.SuccessSequence);
+            return new RepetitionLogItem(key, RepetitionKind.Word, word.LearnWord, word.Translation, log.Mark, log.Log.Count, log.UtcTime, log.SuccessSequence);
         }
 
         private RepetitionLogItem CreateSentenceItem(string key)
@@ -86,15 +95,19 @@ namespace Chang
             // the book sentence, not the player answer
             string learnSentence = string.Join("", sentence.SentenceWords.Select(word => _gameBus.Words[word.WordKey].LearnWord));
 
-            return new RepetitionLogItem(learnSentence, sentence.GetTranslation(_gameBus.Words), log.Mark, log.Log.Count, log.UtcTime, log.SuccessSequence);
+            return new RepetitionLogItem(key, RepetitionKind.Sentence, learnSentence, sentence.GetTranslation(_gameBus.Words), log.Mark, log.Log.Count, log.UtcTime, log.SuccessSequence);
         }
 
-        // todo chang implement items interacitons - show popup with word in Thai, translation, mark, info from log - marks, list when played
-        // private void OnItemClick(int index)
-        // {
-        //     Debug.Log($"Clicked on item {index}");
-        //
-        //     //_mainScreenBus.OnGameBookLessonClicked?.Invoke(_lessons[index].FileName);
-        // }
+        private void OnItemClick(RepetitionLogItem item)
+        {
+            if (item.Kind == RepetitionKind.Word)
+            {
+                _wordDetailSheetController.OpenWord(item.Key);
+            }
+            else
+            {
+                _wordDetailSheetController.OpenSentence(item.Key);
+            }
+        }
     }
 }

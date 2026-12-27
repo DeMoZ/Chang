@@ -26,6 +26,7 @@ namespace Chang
         
         public void Dispose()
         {
+            CancelAndDisposeCts();
             Clear();
         }
         
@@ -81,6 +82,7 @@ namespace Chang
                 state.Value = true;
             }
             
+            CancelAndDisposeCts();
             _cancellationTokenSource = new CancellationTokenSource();
             MonitorAudioCompletion(audioClip, _cancellationTokenSource.Token).Forget();
         }
@@ -171,26 +173,47 @@ namespace Chang
             return _sequenceAudioSource;
         }
 
-        private void StopSound()
+        public void StopSound()
         {
-            _cancellationTokenSource?.Cancel();
-            _audioSource.Stop();
+            CancelAndDisposeCts();
 
             if (_sequenceAudioSource)
             {
                 _sequenceAudioSource.Stop();
+                _sequenceAudioSource.clip = null;
             }
-            
-            if (_audioSource.clip != null && _listeners.TryGetValue(_audioSource.clip.name, out var state))
+
+            if (_audioSource)
             {
-                state.Value = false;
+                _audioSource.Stop();
+                if (_audioSource.clip != null)
+                {
+                    string clipName = _audioSource.clip.name;
+                    _audioSource.clip = null;
+                    if (_listeners.TryGetValue(clipName, out var state))
+                    {
+                        state.Value = false;
+                    }
+                }
             }
         }
 
         public void UnregisterListeners()
         {
-            _cancellationTokenSource?.Cancel();
+            CancelAndDisposeCts();
             Clear();
+        }
+
+        private void CancelAndDisposeCts()
+        {
+            if (_cancellationTokenSource == null)
+            {
+                return;
+            }
+
+            _cancellationTokenSource.Cancel();
+            _cancellationTokenSource.Dispose();
+            _cancellationTokenSource = null;
         }
 
         private void Clear()

@@ -66,6 +66,7 @@ namespace Chang.Editor.DesignSystem
             so.FindProperty("bookVocabularyScreen").objectReferenceValue = main.GetComponentInChildren<BookVocabularyView>(true);
             so.FindProperty("bookSentencesScreen").objectReferenceValue = main.GetComponentInChildren<BookSentencesView>(true);
             so.FindProperty("repetitionScreen").objectReferenceValue = main.GetComponentInChildren<RepetitionView>(true);
+            so.FindProperty("wordDetailSheetScreen").objectReferenceValue = main.GetComponentInChildren<WordDetailSheetView>(true);
             so.FindProperty("profileScreen").objectReferenceValue = main.GetComponentInChildren<ProfileView>(true);
             so.FindProperty("mascotEditorScreen").objectReferenceValue = main.GetComponentInChildren<MascotEditorView>(true);
 

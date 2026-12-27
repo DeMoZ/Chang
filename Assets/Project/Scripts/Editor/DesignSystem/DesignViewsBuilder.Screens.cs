@@ -25,6 +25,7 @@ namespace Chang.Editor.DesignSystem
             var repetition = BuildRepetition(items);
             var profile = BuildProfile();
             var mascotEditor = BuildMascotEditor();
+            var wordDetailSheet = BuildWordDetailSheet();
 
             BuildPrefab($"{ViewsRoot}/MainUI.prefab", root =>
             {
@@ -45,6 +46,11 @@ namespace Chang.Editor.DesignSystem
                 Stretch(editor);
                 editor.SetAsLastSibling();
                 Hide(editor);
+
+                var sheet = Instance(wordDetailSheet, root.transform, wordDetailSheet.name);
+                Stretch(sheet);
+                sheet.SetAsLastSibling();
+                Hide(sheet);
                 var group = GetOrAdd<ToggleGroup>(tabBar);
                 group.allowSwitchOff = false;
                 var states = States(tabBar.gameObject, "TabBar", new[] { "Words", "Sentences", "Repeat", "Profile" }, "Words");
@@ -353,6 +359,108 @@ namespace Chang.Editor.DesignSystem
                     ("optionSelection", optionSelection),
                     ("optionImages", Objects(images)));
             });
+        }
+
+        private static GameObject BuildWordDetailSheet()
+        {
+            return BuildPrefab($"{ViewsRoot}/WordDetailSheetView.prefab", root =>
+            {
+                var scrim = Blocker(root.transform, "Scrim", 0);
+                scrim.color = Q<Graphic>(Screen("Repeat - Word detail (new)"), "Content|Scrim").color;
+                var scrimBtn = ButtonOn(scrim.transform);
+                scrimBtn.transition = Selectable.Transition.None;
+
+                var safeArea = Child(root.transform, "SafeArea", 1);
+                Stretch(safeArea);
+                GetOrAdd<SafeArea.SafeArea>(safeArea);
+
+                var column = Child(safeArea, "Column", 0);
+                GetOrAdd<WidthLimiter>(column);
+
+                var sheet = Instance(Component("WordDetailSheet/WordDetailSheet"), column, "Sheet");
+                sheet.anchorMin = new Vector2(0f, 0f);
+                sheet.anchorMax = new Vector2(1f, 0f);
+                sheet.pivot = new Vector2(0.5f, 0f);
+                sheet.anchoredPosition = Vector2.zero;
+                sheet.sizeDelta = new Vector2(0f, sheet.sizeDelta.y);
+
+                var fitter = GetOrAdd<ContentSizeFitter>(sheet);
+                fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+                fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+                Q<Graphic>(sheet.gameObject, PenpotUiBuilder.BackgroundName).raycastTarget = true;
+                Hide(sheet, "Tones");
+
+                var grabber = Q(sheet, "Grabber");
+                var grabberGraphic = grabber.GetComponent<Graphic>();
+                var grabberBtn = ButtonOn(grabber);
+                grabberBtn.transition = Selectable.Transition.None;
+                if (grabberGraphic != null)
+                {
+                    grabberGraphic.raycastTarget = true;
+                    grabberGraphic.raycastPadding = new Vector4(-40f, -16f, -40f, -16f);
+                    grabberBtn.targetGraphic = grabberGraphic;
+                }
+
+                var thai = Q(sheet, "Thai");
+                var phonetics = Q(sheet, "Phonetics");
+                var translation = Q(sheet, "Translation");
+                ConfigureSheetWrapText(thai);
+                ConfigureSheetWrapText(phonetics);
+                ConfigureSheetWrapText(translation);
+
+                var meter = Q(sheet, "Stats|Mastery|MasteryMeter");
+                var segments = meter.Cast<Transform>()
+                    .Where(t => t.name.StartsWith("seg"))
+                    .OrderBy(t => int.Parse(t.name.Substring(3)))
+                    .Select(t => (t.Find(PenpotUiBuilder.BackgroundName) ?? t).GetComponent<Graphic>())
+                    .ToList();
+
+                var historyRoot = Q(sheet, "Stats|Last");
+                var history = Q(historyRoot, "History");
+                var dots = history.Cast<Transform>()
+                    .Where(t => t.name.StartsWith("h"))
+                    .OrderBy(t => int.Parse(t.name.Substring(1)))
+                    .Select(t => (t.Find(PenpotUiBuilder.BackgroundName) ?? t).GetComponent<Graphic>())
+                    .ToList();
+
+                var view = GetOrAdd<WordDetailSheetView>(root);
+                Set(view,
+                    ("thaiText", thai.GetComponent<TMP_Text>()),
+                    ("phoneticsText", phonetics.GetComponent<TMP_Text>()),
+                    ("translationText", translation.GetComponent<TMP_Text>()),
+                    ("masteryText", Q<TMP_Text>(sheet.gameObject, "Stats|Mastery|Mastery 6 / 10")),
+                    ("meterSegments", Objects(segments)),
+                    ("meterOnColor", segments[0].color),
+                    ("meterOffColor", segments[segments.Count - 1].color),
+                    ("historyRoot", historyRoot.gameObject),
+                    ("historyText", Q<TMP_Text>(historyRoot.gameObject, "Last 7 answers")),
+                    ("historyDots", Objects(dots)),
+                    ("historyCorrectColor", dots[0].color),
+                    ("historyWrongColor", dots[2].color),
+                    ("playBtn", PlayStop(Q(sheet, "Actions|Chang DS / IconButton / Sound"))),
+                    ("playSlowBtn", PlayStop(Q(sheet, "Actions|Chang DS / IconButton / Sound Slow"))),
+                    ("scrimCloseBtn", scrimBtn),
+                    ("grabberCloseBtn", grabberBtn));
+            });
+        }
+
+        private static void ConfigureSheetWrapText(Transform text)
+        {
+            var noShrink = text.GetComponent<LayoutNoShrink>();
+            if (noShrink != null)
+            {
+                noShrink.enabled = false;
+            }
+
+            var tmp = text.GetComponent<TMP_Text>();
+            tmp.textWrappingMode = TextWrappingModes.Normal;
+            tmp.alignment = TextAlignmentOptions.Center;
+
+            var le = GetOrAdd<LayoutElement>(text);
+            le.minWidth = -1f;
+            le.preferredWidth = -1f;
+            le.flexibleWidth = 1f;
         }
 
         /// <summary>A runtime-rendered mascot in place of the design's mascot picture (the frame keeps its size, its SVG sprite is hidden).</summary>

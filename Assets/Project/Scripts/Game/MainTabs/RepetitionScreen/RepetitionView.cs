@@ -46,18 +46,21 @@ namespace Chang
         private Action _onRepeatWordsClick;
         private Action _onRepeatSentencesClick;
         private Action _onRepeatMixedClick;
+        private Action<RepetitionLogItem> _onItemClick;
 
         public void Set(List<RepetitionLogItem> items)
         {
             foreach (RepetitionLogItem item in items)
             {
+                RepetitionLogItem captured = item;
                 var overviewLogItem = Instantiate(overviewLogItemPrefab, logContainer);
                 overviewLogItem.Set(
                     $"{item.LearnText}\n<size=75%>{TranslationIndent}{item.Translation}</size>",
                     item.Mark.ToString(),
                     item.AnswersCount.ToString(),
                     FormatDate(item.UtcTime),
-                    item.SuccessSequence.ToString());
+                    item.SuccessSequence.ToString(),
+                    () => _onItemClick?.Invoke(captured));
             }
         }
 
@@ -115,11 +118,12 @@ namespace Chang
             return localTime.ToString(format, CultureInfo.InvariantCulture);
         }
 
-        public void Init(Action onRepeatWordsClick, Action onRepeatSentencesClick, Action onRepeatMixedClick)
+        public void Init(Action onRepeatWordsClick, Action onRepeatSentencesClick, Action onRepeatMixedClick, Action<RepetitionLogItem> onItemClick = null)
         {
             _onRepeatWordsClick = onRepeatWordsClick;
             _onRepeatSentencesClick = onRepeatSentencesClick;
             _onRepeatMixedClick = onRepeatMixedClick;
+            _onItemClick = onItemClick;
         }
 
         public void SetInteractableRepeatButtons(bool words, bool sentences, bool mixed)
@@ -214,6 +218,8 @@ namespace Chang
 
     public readonly struct RepetitionLogItem
     {
+        public readonly string Key;
+        public readonly RepetitionKind Kind;
         public readonly string LearnText;
         public readonly string Translation;
         public readonly int Mark;
@@ -221,8 +227,10 @@ namespace Chang
         public readonly DateTime UtcTime;
         public readonly int SuccessSequence;
 
-        public RepetitionLogItem(string learnText, string translation, int mark, int answersCount, DateTime utcTime, int successSequence)
+        public RepetitionLogItem(string key, RepetitionKind kind, string learnText, string translation, int mark, int answersCount, DateTime utcTime, int successSequence)
         {
+            Key = key;
+            Kind = kind;
             LearnText = learnText;
             Translation = translation;
             Mark = mark;

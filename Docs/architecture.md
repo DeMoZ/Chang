@@ -111,6 +111,7 @@ How questions are queued and how marks change is described in [learning-logic.md
 | Main screen with tabs (Vocabulary, Sentences, Repetition, Profile) | `LobbyController` / `MainUiView` |
 | Word / sentence book | `VocabularyController` / `BookVocabularyView`, `SentencesController` / `BookSentencesView` |
 | Repetition | `RepetitionController` / `RepetitionView` |
+| Word detail sheet (over the lobby) | `WordDetailSheetController` / `WordDetailSheetView` |
 | Profile | `ProfileController` / `ProfileView` |
 | Mascot editor (over the profile) | `MascotEditorController` / `MascotEditorView` |
 | Lesson overlay (Check, Continue, Hint, Return) | `GameOverlayController` / `GameOverlayView` |

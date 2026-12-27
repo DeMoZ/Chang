@@ -13,6 +13,7 @@ namespace Chang
     {
         [SerializeField] private MainUiView mainUiScreen;
         [SerializeField] private RepetitionView repetitionScreen;
+        [SerializeField] private WordDetailSheetView wordDetailSheetScreen;
         [SerializeField] private ProfileView profileScreen;
         [SerializeField] private MascotEditorView mascotEditorScreen;
         [SerializeField] private BookVocabularyView bookVocabularyScreen;
@@ -50,6 +51,7 @@ namespace Chang
 
             Container.BindInstance(mainUiScreen).AsSingle();
             Container.BindInstance(repetitionScreen).AsSingle();
+            Container.BindInstance(wordDetailSheetScreen).AsSingle();
             Container.BindInstance(bookVocabularyScreen).AsSingle();
             Container.BindInstance(bookSentencesScreen).AsSingle();
             Container.BindInstance(gameOverlayScreen).AsSingle();
@@ -70,6 +72,7 @@ namespace Chang
             Container.BindInterfacesAndSelfTo<LobbyController>().AsSingle();
             
             Container.BindInterfacesAndSelfTo<RepetitionController>().AsSingle();
+            Container.BindInterfacesAndSelfTo<WordDetailSheetController>().AsSingle();
             Container.BindInterfacesAndSelfTo<Vocabulary.VocabularyController>().AsSingle();
 
             Container.BindInterfacesAndSelfTo<Sentences.SentencesController>().AsSingle();

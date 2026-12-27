@@ -126,6 +126,7 @@ The import disables (does not delete) a nested component copy that the design mo
 | Lesson complete | Words · Mastery · Accuracy | from the lesson log: played word keys; mean mark of the played keys after the lesson ÷ max mark; correct answers ÷ answers |
 | Repeat | Words · Sentences · Answers | played words and sentences; answers kept in their logs (the last `LOG_LIMIT` of each key, so not the all-time total) |
 | Repeat due card | `18 words · 4 sentences`, `next batch in 4 h` | `RepetitionService.GetSummary`: due keys, time until the next not-due key becomes due (hidden when every key is due) |
+| Repeat → Word detail sheet | Thai word or sentence, phonetics (words only), translation, `Mastery X / 10` meter, up to 7 recent answer dots, normal/slow audio | `WordDetailSheetController` / `WordDetailSheetView`: `GameBus`, `ProfileService` logs, on-demand `IResourcesManager.LoadAssetAsync<AudioClip>`, `PagesSoundController` (`Tones` row hidden until tone metadata exists) |
 
 ### Login
 
@@ -175,13 +176,13 @@ The new canvases are 540×1080 design units in *Expand* mode: the whole design a
 The design shows these, the game has no data or logic for them yet (step 3). They are hidden or left static in the views:
 
 - Streak chip, daily goal, "phrase of the day" (#86).
-- Word detail sheet (#85), dialogues (#88), alphabet (#89).
+- Dialogues (#88), alphabet (#89).
 - The "Chang" chip in the mascot editor is static: the mascot is the player, it has no own name. Texts of the mascot editor are English · Thai from the design, without localization keys.
 - The lesson number on the result screen ("Lesson complete" is shown).
 
 ## Tests
 
-EditMode tests live in `Assets/Project/Tests/EditMode` (`Chang.Tests.EditMode`). The game code has no asmdef, so the tests read the generated view prefabs through `SerializedObject`. Run them with `unity test <project> --mode EditMode` or in Window → General → Test Runner. `LoginViewPrefabTests` checks the account-view buttons and delete-confirmation error label/layout after a rebuild; `LoginViewStatusTests` checks `LogInView` status routing, clearing, and response formatting in EditMode. `DynamicFontAssetTests` checks that the dynamic font assets are committed fully cleared and that the removed `PromptLightThai` font is not referenced (see [Fonts](#fonts)). `DesignSystemSubMeshTests` checks that `DesignSelection` and `DesignStates` keep runtime `TMP_SubMeshUI` fallback children active across repaints. `TmpFontFeaturesTests` checks that `TMP Settings.asset` and all TMP text components in prefabs and scenes enable `kern`, `mark`, and `mkmk` with no unintended `m_ActiveFontFeatures` overrides, and that `PenpotUiBuilder.EnsureFontFeatures` preserves them (see [Active font features](#active-font-features)). `LanguageFontCoverageTests` checks that every enabled language name and every enabled localization CSV column is covered by the configured TMP font and global fallback chain, and that no global fallback font contains Cyrillic.
+EditMode tests live in `Assets/Project/Tests/EditMode` (`Chang.Tests.EditMode`). The game code has no asmdef, so the tests read the generated view prefabs through `SerializedObject`. Run them with `unity test <project> --mode EditMode` or in Window → General → Test Runner. `WordDetailSheetViewPrefabTests` checks `WordDetailSheetView.prefab`, `MainUI.prefab` nesting, and `Items/LogItem.prefab` button wiring; `WordDetailSheetControllerTests` (`Assets/Project/Scripts/Editor/Tests`) checks word/sentence display, mastery/history capping, audio load cancellation, listener cleanup, and asset disposal. `LoginViewPrefabTests` checks the account-view buttons and delete-confirmation error label/layout after a rebuild; `LoginViewStatusTests` checks `LogInView` status routing, clearing, and response formatting in EditMode. `DynamicFontAssetTests` checks that the dynamic font assets are committed fully cleared and that the removed `PromptLightThai` font is not referenced (see [Fonts](#fonts)). `DesignSystemSubMeshTests` checks that `DesignSelection` and `DesignStates` keep runtime `TMP_SubMeshUI` fallback children active across repaints. `TmpFontFeaturesTests` checks that `TMP Settings.asset` and all TMP text components in prefabs and scenes enable `kern`, `mark`, and `mkmk` with no unintended `m_ActiveFontFeatures` overrides, and that `PenpotUiBuilder.EnsureFontFeatures` preserves them (see [Active font features](#active-font-features)). `LanguageFontCoverageTests` checks that every enabled language name and every enabled localization CSV column is covered by the configured TMP font and global fallback chain, and that no global fallback font contains Cyrillic.
 
 ## Fonts
 

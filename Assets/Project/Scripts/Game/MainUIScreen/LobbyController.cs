@@ -89,6 +89,7 @@ namespace Chang
         public void Exit()
         {
             CancelTabLoading();
+            _repetitionController.SetViewActive(false);
             SetViewActive(false);
         }
 

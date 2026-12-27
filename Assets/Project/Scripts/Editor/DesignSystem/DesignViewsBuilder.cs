@@ -315,13 +315,16 @@ namespace Chang.Editor.DesignSystem
                 // The view puts the translation under the word in one text.
                 Hide(root, "Text|Translation");
                 Hide(root, "Meta|History");
+                var button = ButtonOn(root.transform);
+                button.transition = Selectable.Transition.None;
                 var item = GetOrAdd<OverviewLogItem>(root);
                 Set(item,
                     ("text", Q<TMP_Text>(root, "Text|Thai")),
                     ("mark", Q<TMP_Text>(root, "Mark|Value")),
                     ("date", Q<TMP_Text>(root, "Meta|Date")),
                     ("totalShown", null),
-                    ("timeStep", null));
+                    ("timeStep", null),
+                    ("button", button));
             });
             return prefab.GetComponent<OverviewLogItem>();
         }
