@@ -441,7 +441,7 @@ namespace Chang.Tests.EditMode
         {
             string text = File.ReadAllText(path, Encoding.UTF8).Replace("\r\n", "\n");
             List<string> guids = new List<string>();
-            Match header = Regex.Match(text, $@"^  {Regex.Escape(fieldName)}:\s*(.*)$", RegexOptions.Multiline);
+            Match header = Regex.Match(text, $@"^  {Regex.Escape(fieldName)}:[ \t]*(.*)$", RegexOptions.Multiline);
             if (!header.Success)
                 return guids;
 
@@ -472,7 +472,7 @@ namespace Chang.Tests.EditMode
 
         private static string ParseSingleGuidFromText(string text, string fieldName)
         {
-            Match m = Regex.Match(text, $@"^  {Regex.Escape(fieldName)}:\s*\{{[^}}]*guid:\s*([0-9a-fA-F]{{32}})", RegexOptions.Multiline);
+            Match m = Regex.Match(text, $@"^  {Regex.Escape(fieldName)}:[ \t]*\{{[^}}]*guid:\s*([0-9a-fA-F]{{32}})", RegexOptions.Multiline);
             return m.Success ? m.Groups[1].Value : null;
         }
 
