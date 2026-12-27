@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Assets.SimpleLocalization.Scripts;
 using Chang;
+using Chang.Services;
 using DMZ.Events;
 using UnityEngine;
 using Debug = DMZ.DebugSystem.DMZLogger;
@@ -128,6 +129,35 @@ namespace Popup
                     }
                     , new DMZState<bool>())
             );
+
+            _popupStack.Push(popupController);
+            return popupController;
+        }
+
+        public PopupController<UpdatePopupModel> ShowUpdatePopup(UpdatePopupModel model)
+        {
+            PopupView popupView = Instantiate(popupPrefab, transform);
+            PopupController<UpdatePopupModel> popupController = new(popupView, model);
+
+            var elements = new List<IPopupElement>
+            {
+                new PopupHeader(LocalizationService.Localize("Lobby.Popup.Update.Title", "Update available")),
+                new PopupLabel(model.LabelText),
+            };
+
+            if (model.HasStoreUrl)
+            {
+                elements.Add(new PopupButton(
+                    LocalizationService.Localize("Lobby.Popup.Update.Button", "Update"),
+                    () =>
+                    {
+                        Debug.Log($"{model.GetType()} Update clicked");
+                        model.OnUpdateClicked?.Invoke();
+                    },
+                    new DMZState<bool>()));
+            }
+
+            popupController.CreatePopup(elements.ToArray());
 
             _popupStack.Push(popupController);
             return popupController;

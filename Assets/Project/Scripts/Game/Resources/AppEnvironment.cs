@@ -174,6 +174,33 @@ namespace Chang.Resources
         }
 
         /// <summary>
+        /// Builds the public CCD client API URL for an entry in an environment and platform's configured release.
+        /// Matches Remote.LoadPath in AddressableAssetSettings.
+        /// </summary>
+        public static bool TryGetCcdEntryUrl(string cloudProjectId, string environmentName, string platform,
+            string entryPath, out string url)
+        {
+            url = null;
+            if (string.IsNullOrWhiteSpace(cloudProjectId)
+                || string.IsNullOrWhiteSpace(environmentName)
+                || string.IsNullOrWhiteSpace(platform)
+                || string.IsNullOrWhiteSpace(entryPath)
+                || !TryGetCcd(environmentName, platform, out string bucketId, out string badge))
+            {
+                return false;
+            }
+
+            string encodedPath = Uri.EscapeDataString(entryPath.Trim());
+            url = $"https://{cloudProjectId.Trim()}.client-api.unity3dusercontent.com/client_api/v1/environments/{environmentName}/buckets/{bucketId}/release_by_badge/{badge}/entry_by_path/content/?path={encodedPath}";
+            return true;
+        }
+
+        public static bool TryGetCcdEntryUrl(string entryPath, out string url)
+        {
+            return TryGetCcdEntryUrl(Application.cloudProjectId, Current, GetPlatform(), entryPath, out url);
+        }
+
+        /// <summary>
         /// Points Addressables to the environment's CCD bucket and badge. Must be called before Addressables initialization.
         /// </summary>
         public static bool ApplyCcd(string environmentName, string platform)
