@@ -41,7 +41,7 @@ The domain `kruchaang.win`, Pages and Access are in the Cloudflare account demoz
 
 ### Unity Cloud terms
 
-- **Environment** (`dev`, `staging`, `production`): a separate copy of the project's Unity Gaming Services data: CCD content, Cloud Save data, Remote Config. Player accounts (Authentication) are shared by all environments of the project; the data saved for a player is per environment.
+- **Environment** (`dev`, `staging`, `production`): separates CCD content and KruChaang backend player accounts/data (`AppEnvironment.BackendUrl`). Each environment has its own accounts, sessions, profile data, and progress.
 - **Bucket**: a folder of content files in CCD inside one environment, one per platform (`WebGL`, `Android`, `StandaloneOSX`, `iOS`; the name is the build target name, Addressables looks the bucket up by it). Buckets with the same name in different environments are different buckets with different ids.
 - **Release**: an immutable snapshot of a bucket (catalog + bundles). Every upload or promotion creates a new release.
 - **Badge**: a label on one release; the game asks for "the release with badge X". `live` is moved by hand (by the Chang/Content tooling) and is the badge every environment uses. `latest` is moved by CCD but is not used: after a promote its client-API lookup in the source bucket can break and it cannot be assigned by hand (#152).
@@ -60,11 +60,21 @@ The domain `kruchaang.win`, Pages and Access are in the Cloudflare account demoz
 The environment is used for:
 
 - **CCD content**: `Remote.LoadPath` is built from `{CcdManager.EnvironmentName}`, `{CcdManager.BucketId}` and `{CcdManager.Badge}`, evaluated at runtime. Addressables fills `CcdManager` from the content build only if it is not set yet, so `AppEnvironment` sets it first (bucket by platform, badge by environment). The bucket ids are in the same file;
-- **Unity Gaming Services** (Cloud Save, Remote Config): `ProjectInstaller` passes `AppEnvironment.Current` to `LogInController`, which calls `InitializationOptions.SetEnvironmentName` before `UnityServices.InitializeAsync`.
+- **KruChaang backend API** (`AppEnvironment.BackendUrl` / `AppEnvironment.GetBackendUrl`): authentication, linked identities, and player profile/progress sync:
+  - `dev` → `https://dev-api.kruchaang.win`
+  - `staging` → `https://api.kruchaang.win`
+  - `production` → `https://api.kruchaang.win`
+
+Before deploying Chang against an environment's backend, ensure the corresponding VM stack `.env` in `DeMoZ/KruChaangPlatform` (`/opt/kruchaang-dev/.env` or `/opt/kruchaang/.env`) defines:
+
+- `JWT_SIGNING_SECRET`: random signing secret for HS256 access tokens;
+- `JWT_ISSUER`: `https://dev-api.kruchaang.win` (dev) or `https://api.kruchaang.win` (production);
+- `GOOGLE_CLIENT_IDS`: public Google Web Client ID matching `GoogleSignInConfig.asset`;
+- `UNITY_AUTH_ENABLED`: optional legacy flag during rollout (`true` until Chang production cutover is verified).
 
 The catalog and bundles are the same in every environment (the load path inside the catalog has the `{CcdManager.*}` placeholders), so a CCD release can be promoted from `dev` to `production` as is.
 
-In the Editor, CCD content is loaded only with the Addressables Play Mode Script **Use Existing Build**; with **Use Asset Database** (the default) the content comes from the project and the environment only affects Unity Gaming Services.
+In the Editor, CCD content is loaded only with the Addressables Play Mode Script **Use Existing Build**; with **Use Asset Database** (the default) the content comes from the project and the environment only affects the KruChaang backend.
 
 ### WebGL build
 
@@ -218,7 +228,7 @@ Every Android APK build type (`dev`, `staging`, `production`) is signed with the
 
 **Testing an environment:**
 
-- **Editor**: Chang/Environment → Dev / Staging / Production picks the environment for Play mode (accounts, Cloud Save, and CCD content). Remote content is loaded only with the Addressables Play Mode Script **Use Existing Build**, from the bucket of the active build target, so that platform's content must be released to that environment. With **Use Asset Database** the content comes from the project.
+- **Editor**: Chang/Environment → Dev / Staging / Production picks the environment for Play mode (KruChaang backend accounts/data and CCD content). Remote content is loaded only with the Addressables Play Mode Script **Use Existing Build**, from the bucket of the active build target, so that platform's content must be released to that environment. With **Use Asset Database** the content comes from the project.
 - **Android device**: install the APK of that environment; dev and production APKs have the same bundle id, so one replaces the other (the player data in the cloud stays per environment).
 - **WebGL**: open `dev.` or `kruchaang.win`.
 
@@ -276,7 +286,7 @@ The start/loading screen fonts are made by `Tools/PageArt/fonts.sh`, see [Start 
 | Zenject 9.2.0 | DI |
 | UniTask | Async |
 | Addressables 2.9.1, CCD Management 3.0.3 | Remote content |
-| Authentication 3.6.0, Cloud Save 3.4.0 | Accounts and saves |
+| Authentication 3.6.0, Cloud Save 3.4.0 | Retained only for `DMZ.Legacy.LoginScreen` compilation (unused by Chang at runtime) |
 | DOTween / DOTweenPro | UI animation |
 | Odin Inspector | Editor tools |
 | SimpleLocalization | Localization |

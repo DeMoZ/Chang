@@ -3,8 +3,10 @@
 ## Player data (`Scripts/Profile/`)
 
 - `PlayerProfile`:
-  - `ProfileData`: `Name`, `Gender`, `Mascot` (`MascotLook`: an option index per mascot part, see [ui-design-system.md](ui-design-system.md#mascot)), `LearnLanguage` (Thai by default), `NativeLanguage`, `UnityCloudSavePlayerId`, `UtcTime`;
+  - `ProfileData`: `Name`, `Gender`, `Mascot` (`MascotLook`), `LearnLanguage` (Thai by default), `NativeLanguage`, `UnityCloudSavePlayerId` (holds the canonical KruChaang backend player id for compatibility), `UtcTime`;
   - per language, `ProgressData<VocabularyQuestLog>` and `ProgressData<SentenceQuestLog>`, with a log per word or sentence key (see [learning-logic.md](learning-logic.md#mark)).
+
+Timestamps written to and compared with the backend are normalized to UTC millisecond precision via `UtcTimeUtil.TruncateToMillis` (`Scripts/Services/SaveLoad/UtcTimeUtil.cs`).
 
 ## Storage (`Scripts/Services/SaveLoad/`)
 
@@ -12,151 +14,77 @@ Both providers implement `IDataProvider` and serialize to JSON (Newtonsoft).
 
 | Provider | Where |
 |---|---|
-| `PrefsDataProvider` | PlayerPrefs (local) |
-| `UnityCloudDataProvider` | Unity Cloud Save (`CloudSaveService.Instance.Data.Player`). Retries up to 3 times on rate limiting. Errors lead to re-authentication or are shown in a popup. |
-
-Save keys: `ProfileData`, `{Language}_VocabularyProgressData`, `{Language}_SentencesProgressData`.
+| `PrefsDataProvider` | `PlayerPrefs` (local device cache) |
+| `BackendDataProvider` | KruChaang backend (`AppEnvironment.BackendUrl`) via `BackendClient`: `GET/PUT /v1/me/profile` and `GET/POST /v1/me/progress/{lang}`. Caches the language progress payload per `LoadStoredData` cycle so vocabulary and sentence loads share one `GET`. |
 
 ## Sync (`ProfileService`)
 
 `LoadStoredData`:
 
-1. Without an active session, requests authentication.
-2. Wipes local data that belongs to a different player (by player id).
-3. Compares cloud and local data by `UtcTime` and keeps the newer copy. If the local copy is newer, pushes it to the cloud.
+1. Without an active session or stored refresh token, requests authentication.
+2. Invalidates the progress cache and wipes local data belonging to a different player (by player id).
+3. Compares backend and local data by millisecond-truncated `UtcTime` and keeps the newer copy. If local data is newer, pushes it to the backend.
 
-`SaveProgressAsync` runs after every answer and saves only the changed data to both stores.
+`SaveProgressAsync` writes locally and posts **only changed word and sentence logs** (`POST /v1/me/progress/{lang}`) via `BackendDataProvider.SaveChangedProgressAsync`.
 
-In the Editor, the current PlayerPrefs data is shown in `Assets/Project/EditorCheckSaveLoad.asset` (`PrefsDataViewEditor`), which refreshes after every save.
+Transient `429` (honoring `Retry-After`) and `5xx` responses are retried up to three times by `BackendClient` before reporting an error.
 
-> As of 2026-10 there is no production release, so old saves are not kept compatible and no migrations are written. Revisit this after launch.
+## Authentication (`Scripts/Services/Auth/`, `Scripts/Services/Backend/`)
 
-## Authentication
+Chang authenticates directly against `kruchaang-api` (`AppEnvironment.BackendUrl`):
 
-`AuthorizationService` (`Scripts/Services/`) wraps `LogInController` from the `Assets/DMZ.Legacy.LoginScreen` submodule, which uses Unity Authentication. It supports:
+- `dev` → `https://dev-api.kruchaang.win`
+- `staging` / `production` → `https://api.kruchaang.win`
 
-- guest (anonymous) sign-in;
-- username/password sign-in and sign-up;
-- sign in with Google on WebGL and Android (see [Google](#google));
-- guest upgrade: a guest adds a name and password or Google, or signs in to an existing account, and keeps the progress (see below);
-- silent session restore from a token;
-- sign-out and account deletion.
+Unity Authentication and Unity Cloud Save are not used at runtime (Unity CCD remains for Addressables content delivery).
 
-On logout or a lost session, `Game` sends the player back to the Reboot scene.
+Key classes:
+
+- `BackendClient`: HTTP transport with `429`/`5xx` retries, anonymous request support (`SendAnonymousAsync<T>`), error parsing, and single-flight `401` refresh retry.
+- `BackendSessionStore`: stores the rotating `refreshToken` in `PlayerPrefs` under `Chang.Auth.RefreshToken.{env}` (immediate `PlayerPrefs.Save()`); keeps `accessToken`, `expiresAtUtc`, and `BackendPlayer` strictly in memory.
+- `BackendSessionManager` (`IBackendTokenProvider`): single-flight `EnsureValidAccessTokenAsync` with a 60-second expiry buffer and persist-before-resolve refresh rotation.
+- `KruChaangAuthClient`: typed wrapper for `/v1/auth/{guest,register,login,google,refresh,logout,logout-all}`, `/v1/me`, `/v1/me/identities`, `/v1/me/identities/link`, `DELETE /v1/me/identities/{id}`, and `DELETE /v1/me`.
+- `AuthorizationService`: drives `LogInModel` and `AccountIdentitiesPanel` (`Scripts/UI/AccountIdentitiesPanel.cs`) directly.
+- `IBackendAuthProvider` / `ExternalAuthCredential`: provider extension point implemented by `GoogleSignInProvider` (and ready for Apple #127 and Telegram #128).
+
+Input validation rules match the backend:
+
+- Username: 3–32 ASCII `[A-Za-z0-9._@-]`.
+- Password: 8–128 characters.
+
+> Note: `DMZ.Legacy.LoginScreen/LogInView.cs` (external submodule) still displays legacy Unity Auth password hint labels (`A-Z, a-z, 1-9, @#$, Min 8, Max 30`) on the Sign Up form; updating that hint text is tracked as a submodule follow-up. Validation itself accepts any 8–128 character password.
+
+### Linked sign-in methods and conflict handling
+
+When a signed-in non-guest player opens Profile → Log out, `AccountIdentitiesPanel` inside `AccountCard/Default`:
+
+- displays linked methods with their `displayLabel` (from `GET /v1/me/identities`);
+- offers **Link** for supported unlinked methods (Google, username/password);
+- allows **Unlink** (`DELETE /v1/me/identities/{identityId}`) only when more than one non-guest method remains;
+- displays `ConflictCard` with **Stay** and **Switch account** on `409 identity_already_linked` without merging accounts.
+
+### Guest upgrade
+
+When a signed-in guest links Google or username/password:
+
+1. `ProfileService.FlushLocalChangesAsync` flushes unsynced progress and profile changes to the backend.
+2. `AuthorizationService` calls `POST /v1/me/identities/link`.
+3. If the credential is unowned (`outcome: "linked"`), the guest remains signed in on the same player with the method linked.
+4. If the credential belongs to an existing player (`outcome: "switched_and_merged"`), the backend merges guest data atomically and deletes the guest record; Chang adopts the returned session, clears local cached data, and triggers `OnAccountSwitched`.
 
 ### Account deletion
 
-Profile → Log out → **Delete account** → confirm. Unity's `DeleteAccountAsync()` deletes only the Authentication account, not the
-Cloud Save data ([Unity docs: Delete accounts](https://docs.unity.com/en-us/authentication/delete-accounts), [Privacy and consent](https://docs.unity.com/en-us/authentication/privacy-and-consent/overview)),
-so the game removes the data itself, in this order:
+Profile → Log out → **Delete account** → confirm calls `DELETE /v1/me` in one atomic backend transaction.
 
-1. cloud: `LogInController.BeforeAccountDelete` → `ProfileService` → `UnityCloudDataProvider.EraseAllAsync`:
-   1. list every key of the player (`ListAllKeysAsync`);
-   2. overwrite each key with empty data, so that no content survives a failed delete: a fresh `ProfileData` for `ProfileData`, an empty
-      `ProgressData` for `{Language}_VocabularyProgressData` / `{Language}_SentencesProgressData`, an empty object for any other key;
-   3. try to delete the keys (`Player.DeleteAllAsync()`); a failure is only logged as a warning and the account is still deleted;
-2. the account: `AuthenticationService.Instance.DeleteAccountAsync()`;
-3. the local copy: `LogInController.AccountDeleted` → `PrefsDataProvider.Clear()` and `DeletePendingGuestData()`.
+- On failure (offline or server error): local data and session remain untouched, and a localized error (`Login.DeleteFailed`) displays on `ConfirmStatusLbl` inside the confirmation card.
+- On success: `BackendSessionManager.ClearSession()` and `ProfileService.ClearLocalDataAfterDelete()` wipe local profile, progress, and refresh token, then return to sign-in.
 
-If listing or overwriting fails (offline, service error), a readable localized error is shown directly on the delete confirmation dialog
-(for both guests and named accounts) and the account is not deleted; an overwrite sent in several parts (more than 20 keys) may already have
-emptied some keys. A player without keys skips the cloud step.
+## Google (`GoogleSignInProvider`)
 
-Once the overwrite succeeded, `ProfileService.ResetPlayerData` resets the profile and progress in memory and clears the local copy at once.
-If the account deletion then fails, a readable localized error is shown on the delete confirmation dialog, and when the account view is closed
-`AuthorizationService` reloads the game (`RequestAuthentication`: reboot, then the lobby load) and it shows the empty profile; nothing old is
-saved back. `ProjectInstaller.BindLogin` supplies a `LocalizationService`-backed response formatter to `LogInView.Init` (with readable English
-fallbacks until the keys are synced from the `Lobby` sheet).
-Only the current environment's Cloud Save data is erased. A guest's leftover anonymous account (after it switched to another account) can't be reached from the game;
-it is deleted on request in the Unity Dashboard (Player Management). The privacy policy's `#delete` section promises this behaviour.
-
-## Guest upgrade (keep the guest progress)
-
-A guest (anonymous player: no username and no external identity) sees a card over the account card (Profile → Log out)
-with **Continue with Google** and **Save my progress**.
-
-**Continue with Google** (any external provider, see [External providers](#external-providers)):
-
-- the Google identity is linked to the guest (`LinkWithGoogleAsync`): the player id stays, nothing is merged;
-- if another player has this Google account already (`AccountAlreadyLinked`), the guest switches to that player exactly like
-  **Log in** below (pending guest data, reboot, merge).
-
-**Save my progress** opens the log in form in the upgrade mode (`LogInModel.IsUpgradingGuest`, Back returns to the account card):
-
-- **Sign up** adds the name and password to the guest player (`AddUsernamePasswordAsync`). The player id stays, so all the
-  data stays too, nothing is merged.
-- **Log in** switches to an existing account. `ProfileService` first keeps all the guest data (the newer of cloud and local
-  for the profile and every language) in PlayerPrefs as `PendingGuestData`. The SDK signs in only when signed out, so the guest
-  is signed out keeping its session token; if the sign-in fails, the guest is signed in again with it and the pending data is
-  dropped. On success the game reboots, and `LoadStoredData` merges the pending data into the account before loading.
-  A failed merge keeps the pending data and is retried on the next load.
-
-Merge rules (`PlayerDataMerge`), the account data is the base and is never replaced by a smaller progress:
-
-- a word or sentence only the guest has is copied to the account;
-- a key both have: the account log stays; the guest mark, success sequence and time are taken only when the guest answered
-  later and its mark is not lower; the answers of both are merged by time and cut to `LOG_LIMIT`;
-- profile: the account values stay, an empty name, `GenderType.No` and the default mascot are filled from the guest;
-  the languages are the account ones;
-- the merged data is saved to the cloud (`UnityCloudDataProvider.SaveAllAsync`, which throws on errors, unlike the other saves),
-  the guest's local data is deleted, and the load takes the merged data from the cloud.
-
-The guest anonymous account is left as it is (it can't be deleted without signing in to it).
-
-## External providers
-
-`LogInController` takes a list of `IExternalSignInProvider` (submodule `DMZ.Legacy.LoginScreen`), created in `ProjectInstaller.BindLogin`.
-A provider has an `Id` (`"google"`), `IsSupported`, `RequestCredentialAsync` (the provider's own sign-in UI, returns an ID token
-or `null` when cancelled) and `SignInAsync` / `LinkAsync` (the Unity Authentication calls). `LogInView` binds its provider buttons
-by id (`_providerBtns` on the login screen, `_guestProviderBtns` in the guest card) and hides the buttons of unsupported providers.
-
-- Signed out: the button signs in; Unity Authentication creates a new player when nobody has the identity.
-- A signed-in guest: link, or switch and merge (see [Guest upgrade](#guest-upgrade-keep-the-guest-progress)).
-
-Apple (#127) and Telegram (#128) are added as more providers and buttons the same way. A new provider updates the privacy policy
-(data collected, processors, effective date) in the same change.
-
-## Google
-
-`GoogleSignInProvider` (`Scripts/Services/Auth/`) gets a Google ID token and calls `SignInWithGoogleAsync` / `LinkWithGoogleAsync`.
-Unity Player Accounts is not used: it does not work on WebGL.
-
-| Platform | How the ID token is taken |
+| Platform | How the credential is obtained |
 |---|---|
-| WebGL | `Plugins/WebGL/ChangGoogleSignIn.jslib`: a popup with Google's OpenID Connect page (`response_type=id_token`, `prompt=select_account`, random `state` and `nonce`). Google returns to `google-auth/` of the same site (`WebGLTemplates/ChangPWA/google-auth/index.html`), which sends the token back with a `BroadcastChannel` (or `window.opener`) and closes. |
-| Android | `Plugins/Android/ChangGoogleSignIn.androidlib` (logcat tag `ChangGoogleSignIn`): Credential Manager with `GetSignInWithGoogleOption` (the "Sign in with Google" account picker), the token is requested for the **Web** client ID. |
-| Editor, iOS, other | not supported, the Google buttons are hidden. iOS comes with the iOS release. |
+| WebGL | `Plugins/WebGL/ChangGoogleSignIn.jslib` opens Google's OIDC popup (`response_type=id_token`, random `state` and `nonce`) and returns JSON `{idToken, nonce}` to `GoogleWebSignIn`. |
+| Android | `Plugins/Android/ChangGoogleSignIn.androidlib` uses Credential Manager and returns `ExternalAuthCredential("google", idToken, null)`. |
+| Editor, iOS, other | Not supported; Google buttons are hidden. |
 
-Why not Google Identity Services `google.accounts.id` on WebGL: `prompt()` (One Tap / FedCM) is not shown again for hours
-after the player closes it once, so it can't back a button, and the GIS button is an iframe that would have to float as HTML
-over the Unity canvas. The popup gives the same ID token. The game notices a closed popup when it gets the focus back and
-no answer comes within 1.5 s (`popup.closed` can't be used: Google's page cuts the popup off with Cross-Origin-Opener-Policy).
-A blocked popup is shown as an error.
-
-Why Credential Manager on Android: the Google Sign-In for Unity plugin (`googlesamples/google-signin-unity`) is archived and
-uses the deprecated `GoogleSignInClient`; Credential Manager is what Google recommends now and needs only a small Java bridge
-and Gradle dependencies (`androidx.credentials`, `credentials-play-services-auth`, `googleid`, plus `androidx.core:core-ktx` and `androidx.loader:loader` for Android 13 and older; `compileSdk` and `buildToolsVersion` are inherited from `:unityLibrary`), no Unity package.
-
-The client ID is in `Assets/Project/Resources/GoogleSignInConfig.asset` (`WebClientId`). It is public, not a secret (every page
-with Google sign-in shows it); there is no client secret anywhere. Empty: the Google buttons are hidden.
-
-### Owner setup
-
-1. **Google Cloud project** (done; console.cloud.google.com, one project for all environments): APIs & Services → **OAuth consent screen**
-   (Google Auth Platform → Branding): app name KruChaang, support email, logo optional; authorized domain `kruchaang.win`;
-   Audience: External; scopes: `openid`, `email`, `profile` only (no verification needed for them). Publish the app
-   (Audience → Publish app), otherwise only the test users can sign in. App home page `https://kruchaang.win/`,
-   Application privacy policy link `https://kruchaang.win/privacy/`.
-   State (2026-12-05): project "Chang", consent screen published (In production), no logo, scopes `openid`, `email`, `profile`.
-2. **Web client** (done): Clients → Create client → Web application, name `KruChaang Web`.
-   - Authorized JavaScript origins: `https://kruchaang.win`, `https://www.kruchaang.win`, `https://staging.kruchaang.win`, `https://dev.kruchaang.win`
-     (for a local test also `http://localhost:<port>`).
-   - Authorized redirect URIs: the same hosts with `/google-auth/`: `https://kruchaang.win/google-auth/`, `https://www.kruchaang.win/google-auth/`,
-     `https://staging.kruchaang.win/google-auth/`, `https://dev.kruchaang.win/google-auth/` (local: `http://localhost:<port>/google-auth/`).
-   - Copy the **Client ID** (`….apps.googleusercontent.com`) into `GoogleSignInConfig.asset` → Web Client Id (done, the asset holds the client `KruChaang Web`). The client secret is not needed, don't copy it anywhere.
-3. **Android client** (done): Clients → Create client → Android, name `KruChaang Android`, package name `com.roman.kolychev.Chang`, for key `dev` of `ChangExternal/AndroidKeystore/developer.keystore` (PKCS12 key created 2026-12-19; signs dev, staging and production APKs), SHA-1 `CD:51:C0:00:92:21:0A:13:8B:B2:57:36:D0:71:20:2F:40:5A:31:40` (not a secret). Read from the built APK with `apksigner verify --print-certs` (see [build-and-deploy.md](build-and-deploy.md#android-signing)); `keytool -list -v -keystore <keystore> -alias <alias>` (asks for the keystore password) is the alternative.
-   Add one Android client per signing key: a new signing key needs a new client, and the Google Play app signing key (Play Console → Setup → App signing) needs its own client later. Its client ID is not used in code.
-   State (2026-12-27): checked on Samsung Galaxy S10e (SM-G970F, Android 12) with the dev and production APKs.
-4. **Unity Dashboard** (done) → the project → Player Authentication → Identity providers → Add → **Google**: the Web Client ID from step 2.
-   Accounts are shared by all environments, so this is done once.
-
+Backend verification uses `GOOGLE_CLIENT_IDS` in the stack `.env` (public Web Client ID matching `Assets/Project/Resources/GoogleSignInConfig.asset`).

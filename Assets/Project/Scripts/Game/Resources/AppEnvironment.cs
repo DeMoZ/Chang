@@ -6,8 +6,8 @@ using Debug = DMZ.DebugSystem.DMZLogger;
 namespace Chang.Resources
 {
     /// <summary>
-    /// The Unity Cloud environment the game works with: dev, staging or production.
-    /// It defines both the CCD content (environment, bucket, badge) and Unity Gaming Services data (accounts, Cloud Save).
+    /// The environment the game works with: dev, staging or production.
+    /// It defines both the CCD content (environment, bucket, badge) and the KruChaang backend URL (accounts, player data).
     /// One WebGL build is promoted between environments without a rebuild, so the environment is picked at runtime:
     /// - WebGL player: by the page hostname: "dev.*" and "staging.*", a host from <see cref="ProductionHosts"/> is production;
     /// - Editor: the choice in the menu Chang/Environment (saved in EditorPrefs);
@@ -25,6 +25,8 @@ namespace Chang.Resources
 
         public const string DefaultEnvironment = Dev;
         public const string EditorPrefsKey = "Chang.AppEnvironment";
+        public const string DevBackendUrl = "https://dev-api.kruchaang.win";
+        public const string ProductionBackendUrl = "https://api.kruchaang.win";
 
         /// <summary>Resources path of the text asset with the environment of a player build (generated, not in git).</summary>
         public const string BuildResourcePath = "BuildInfo/AppEnvironment";
@@ -84,9 +86,22 @@ namespace Chang.Resources
         };
 
         /// <summary>
-        /// The current environment name, also used for UnityServices initialization.
+        /// The current environment name, used for CCD content and KruChaang backend requests.
         /// </summary>
         public static string Current { get; private set; } = DefaultEnvironment;
+
+        public static string BackendUrl => GetBackendUrl(Current);
+
+        public static string GetBackendUrl(string environmentName)
+        {
+            return environmentName switch
+            {
+                Dev => DevBackendUrl,
+                Staging => ProductionBackendUrl,
+                Production => ProductionBackendUrl,
+                _ => DevBackendUrl,
+            };
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Initialize()

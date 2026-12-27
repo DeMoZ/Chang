@@ -3,19 +3,13 @@ using UnityEngine;
 
 namespace Chang.Services.Auth
 {
-    /// <summary>
-    /// Android: Credential Manager, "Sign in with Google" (Plugins/Android/ChangGoogleSignIn.androidlib).
-    /// The ID token is requested for the Web client ID (serverClientId), the Android OAuth client (package name + SHA-1 of the
-    /// signing key) only has to exist in the same Google Cloud project.
-    /// </summary>
     internal static class GoogleAndroidSignIn
     {
         private const string BridgeClass = "com.roman.kolychev.chang.googlesignin.GoogleSignInBridge";
 
-        /// <returns>the Google ID token, null if the player cancelled</returns>
-        public static Task<string> RequestIdTokenAsync(string clientId)
+        public static Task<ExternalAuthCredential> RequestCredentialAsync(string clientId)
         {
-            var tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var tcs = new TaskCompletionSource<ExternalAuthCredential>(TaskCreationOptions.RunContinuationsAsynchronously);
 
             try
             {
@@ -32,18 +26,18 @@ namespace Chang.Services.Auth
             return tcs.Task;
         }
 
-        /// <summary>Called on the Android main thread; the awaiting code continues on the Unity thread (its synchronization context).</summary>
         private class Callback : AndroidJavaProxy
         {
-            private readonly TaskCompletionSource<string> _tcs;
+            private readonly TaskCompletionSource<ExternalAuthCredential> _tcs;
 
-            public Callback(TaskCompletionSource<string> tcs) : base(BridgeClass + "$Callback")
+            public Callback(TaskCompletionSource<ExternalAuthCredential> tcs) : base(BridgeClass + "$Callback")
             {
                 _tcs = tcs;
             }
 
             // ReSharper disable InconsistentNaming: called from Java
-            public void onSuccess(string idToken) => _tcs.TrySetResult(idToken);
+            public void onSuccess(string idToken) =>
+                _tcs.TrySetResult(string.IsNullOrEmpty(idToken) ? null : new ExternalAuthCredential(GoogleSignInProvider.ProviderId, idToken, null));
 
             public void onCanceled() => _tcs.TrySetResult(null);
 

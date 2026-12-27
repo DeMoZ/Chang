@@ -100,6 +100,75 @@ namespace Chang.Tests.EditMode
             Assert.AreEqual(ContentSizeFitter.FitMode.PreferredSize, fitter.verticalFit);
         }
 
+        [Test]
+        public void AccountContent_HasVerticalPreferredSizeFitter()
+        {
+            var account = Field<GameObject>("_logoutContent");
+            Assert.IsNotNull(account);
+
+            var fitter = account.GetComponent<ContentSizeFitter>();
+            Assert.IsNotNull(fitter);
+            Assert.AreEqual(ContentSizeFitter.FitMode.PreferredSize, fitter.verticalFit);
+        }
+
+        [Test]
+        public void IdentitiesPanel_IsWiredWithHiddenStatusAndConflictCard()
+        {
+            var panel = _root.GetComponents<MonoBehaviour>().SingleOrDefault(c => c != null && c.GetType().Name == "AccountIdentitiesPanel");
+            Assert.IsNotNull(panel, "AccountIdentitiesPanel component missing on LoginView prefab");
+
+            var account = Field<GameObject>("_logoutContent");
+            var so = new SerializedObject(panel);
+            var accountCard = so.FindProperty("_accountCard").objectReferenceValue as GameObject;
+            var openDeleteBtn = so.FindProperty("_openDeleteButton").objectReferenceValue as Button;
+            var closeConfirmBtn = so.FindProperty("_closeConfirmButton").objectReferenceValue as Button;
+            var sectionRoot = so.FindProperty("_sectionRoot").objectReferenceValue as GameObject;
+            var statusLbl = so.FindProperty("_statusLabel").objectReferenceValue as TMP_Text;
+            var conflictCard = so.FindProperty("_conflictCard").objectReferenceValue as GameObject;
+            var stayBtn = so.FindProperty("_stayButton").objectReferenceValue as Button;
+            var switchBtn = so.FindProperty("_switchButton").objectReferenceValue as Button;
+            var rows = so.FindProperty("_rows");
+
+            Assert.AreSame(account, accountCard);
+            Assert.IsNotNull(openDeleteBtn);
+            Assert.IsNotNull(closeConfirmBtn);
+            Assert.IsNotNull(sectionRoot);
+            Assert.IsNotNull(statusLbl);
+            Assert.IsFalse(statusLbl.gameObject.activeSelf);
+            Assert.IsNotNull(conflictCard);
+            Assert.IsFalse(conflictCard.activeSelf);
+            Assert.IsNotNull(stayBtn);
+            Assert.IsNotNull(switchBtn);
+            Assert.IsTrue(stayBtn.enabled && stayBtn.interactable);
+            Assert.IsTrue(switchBtn.enabled && switchBtn.interactable);
+            Assert.IsTrue(stayBtn.transform.IsChildOf(conflictCard.transform));
+            Assert.IsTrue(switchBtn.transform.IsChildOf(conflictCard.transform));
+            Assert.IsTrue(IsVisibleIn(stayBtn.transform, conflictCard.transform));
+            Assert.IsTrue(IsVisibleIn(switchBtn.transform, conflictCard.transform));
+
+            Assert.GreaterOrEqual(rows.arraySize, 2);
+            for (var i = 0; i < rows.arraySize; i++)
+            {
+                var row = rows.GetArrayElementAtIndex(i);
+                var rowObj = row.FindPropertyRelative("RowObject").objectReferenceValue as GameObject;
+                var linkBtn = row.FindPropertyRelative("LinkButton").objectReferenceValue as Button;
+                var unlinkBtn = row.FindPropertyRelative("UnlinkButton").objectReferenceValue as Button;
+
+                Assert.IsNotNull(rowObj, $"row {i} RowObject");
+                Assert.IsNotNull(linkBtn, $"row {i} LinkButton");
+                Assert.IsNotNull(unlinkBtn, $"row {i} UnlinkButton");
+                Assert.IsTrue(rowObj.transform.IsChildOf(account.transform), $"row {i} outside Account");
+                Assert.IsTrue(linkBtn.enabled && linkBtn.interactable, $"row {i} LinkButton interactable");
+                Assert.IsTrue(unlinkBtn.enabled && unlinkBtn.interactable, $"row {i} UnlinkButton interactable");
+                Assert.IsTrue(linkBtn.transform.IsChildOf(rowObj.transform), $"row {i} LinkButton inside row");
+                Assert.IsTrue(unlinkBtn.transform.IsChildOf(rowObj.transform), $"row {i} UnlinkButton inside row");
+            }
+
+            var conflictFitter = conflictCard.GetComponent<ContentSizeFitter>();
+            Assert.IsNotNull(conflictFitter);
+            Assert.AreEqual(ContentSizeFitter.FitMode.PreferredSize, conflictFitter.verticalFit);
+        }
+
         private static bool IsVisibleIn(Transform t, Transform card)
         {
             for (; t != card; t = t.parent)

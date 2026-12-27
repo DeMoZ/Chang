@@ -1,18 +1,9 @@
 using System.Threading.Tasks;
-using DMZ.Legacy.LoginScreen;
-using Unity.Services.Authentication;
 using UnityEngine;
 
 namespace Chang.Services.Auth
 {
-    /// <summary>
-    /// Sign in with Google: the platform part gets a Google ID token, Unity Authentication signs in or links with it.
-    /// - WebGL: a Google OpenID Connect popup (<see cref="GoogleWebSignIn"/>, Plugins/WebGL/ChangGoogleSignIn.jslib);
-    /// - Android: Credential Manager, "Sign in with Google" (<see cref="GoogleAndroidSignIn"/>, Plugins/Android/ChangGoogleSignIn.androidlib);
-    /// - Editor, iOS (later, with the iOS release) and other platforms: not supported, the buttons are hidden.
-    /// See Docs/save-and-auth.md#google.
-    /// </summary>
-    public class GoogleSignInProvider : IExternalSignInProvider
+    public class GoogleSignInProvider : IBackendAuthProvider
     {
         public const string ProviderId = "google";
 
@@ -36,26 +27,16 @@ namespace Chang.Services.Auth
             false;
 #endif
 
-        public Task<string> RequestCredentialAsync()
+        public Task<ExternalAuthCredential> RequestCredentialAsync()
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
-            return GoogleWebSignIn.RequestIdTokenAsync(_clientId);
+            return GoogleWebSignIn.RequestCredentialAsync(_clientId);
 #elif UNITY_ANDROID && !UNITY_EDITOR
-            return GoogleAndroidSignIn.RequestIdTokenAsync(_clientId);
+            return GoogleAndroidSignIn.RequestCredentialAsync(_clientId);
 #else
             Debug.LogWarning($"[{nameof(GoogleSignInProvider)}] Google sign-in is not supported on {Application.platform}");
-            return Task.FromException<string>(new GoogleSignInException("not supported on this platform"));
+            return Task.FromException<ExternalAuthCredential>(new GoogleSignInException("not supported on this platform"));
 #endif
-        }
-
-        public Task SignInAsync(string idToken)
-        {
-            return AuthenticationService.Instance.SignInWithGoogleAsync(idToken);
-        }
-
-        public Task LinkAsync(string idToken)
-        {
-            return AuthenticationService.Instance.LinkWithGoogleAsync(idToken);
         }
     }
 

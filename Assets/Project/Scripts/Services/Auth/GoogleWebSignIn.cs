@@ -2,23 +2,24 @@ using System;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using AOT;
+using Newtonsoft.Json;
 
 namespace Chang.Services.Auth
 {
-    /// <summary>
-    /// WebGL: Google sign-in in a popup (Plugins/WebGL/ChangGoogleSignIn.jslib). The popup opens Google's OpenID Connect page
-    /// (response_type=id_token), Google returns to google-auth/ of the same site (WebGLTemplates/ChangPWA/google-auth/index.html),
-    /// which sends the ID token back to the game and closes.
-    /// </summary>
-    internal static class GoogleWebSignIn
+    public static class GoogleWebSignIn
     {
-        // the values are the same in ChangGoogleSignIn.jslib
         private const int StatusSuccess = 0;
         private const int StatusCanceled = 1;
 
         private delegate void ResultCallback(int status, string value);
 
-        private static TaskCompletionSource<string> _tcs;
+        private static TaskCompletionSource<ExternalAuthCredential> _tcs;
+
+        private sealed class WebCredentialPayload
+        {
+            [JsonProperty("idToken")] public string IdToken { get; set; }
+            [JsonProperty("nonce")] public string Nonce { get; set; }
+        }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")]
@@ -30,15 +31,42 @@ namespace Chang.Services.Auth
         }
 #endif
 
-        /// <returns>the Google ID token, null if the player closed the popup</returns>
-        public static Task<string> RequestIdTokenAsync(string clientId)
+        public static Task<ExternalAuthCredential> RequestCredentialAsync(string clientId)
         {
-            // one sign-in at a time: a new one cancels the previous one (the jslib does the same)
             _tcs?.TrySetResult(null);
-            var tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var tcs = new TaskCompletionSource<ExternalAuthCredential>(TaskCreationOptions.RunContinuationsAsynchronously);
             _tcs = tcs;
             ChangGoogleSignIn_Start(clientId, OnResult);
             return tcs.Task;
+        }
+
+        public static ExternalAuthCredential ParseCredentialPayload(string payload, string providerId = GoogleSignInProvider.ProviderId)
+        {
+            if (string.IsNullOrWhiteSpace(payload))
+            {
+                return null;
+            }
+
+            string trimmed = payload.Trim();
+            if (trimmed.StartsWith("{"))
+            {
+                try
+                {
+                    var parsed = JsonConvert.DeserializeObject<WebCredentialPayload>(trimmed);
+                    if (parsed == null || string.IsNullOrEmpty(parsed.IdToken))
+                    {
+                        return null;
+                    }
+
+                    return new ExternalAuthCredential(providerId, parsed.IdToken, string.IsNullOrEmpty(parsed.Nonce) ? null : parsed.Nonce);
+                }
+                catch (JsonException)
+                {
+                    return null;
+                }
+            }
+
+            return new ExternalAuthCredential(providerId, trimmed, null);
         }
 
         [MonoPInvokeCallback(typeof(ResultCallback))]
@@ -54,7 +82,15 @@ namespace Chang.Services.Auth
             switch (status)
             {
                 case StatusSuccess:
-                    tcs.TrySetResult(value);
+                    ExternalAuthCredential credential = ParseCredentialPayload(value);
+                    if (credential != null)
+                    {
+                        tcs.TrySetResult(credential);
+                    }
+                    else
+                    {
+                        tcs.TrySetException(new GoogleSignInException("invalid credential payload"));
+                    }
                     break;
                 case StatusCanceled:
                     tcs.TrySetResult(null);

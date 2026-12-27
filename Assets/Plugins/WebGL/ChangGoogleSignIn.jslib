@@ -37,6 +37,7 @@ var ChangGoogleSignInLib = {
     }
 
     var state = lib.randomString();
+    var nonce = lib.randomString();
     var pending = { done: false };
     var channel = null;
     var cancelTimer = 0;
@@ -75,7 +76,7 @@ var ChangGoogleSignInLib = {
       }
 
       if (data.idToken) {
-        pending.finish(STATUS_SUCCESS, data.idToken);
+        pending.finish(STATUS_SUCCESS, JSON.stringify({ idToken: data.idToken, nonce: nonce }));
       } else if (data.error === 'access_denied' || data.error === 'user_cancelled') {
         pending.finish(STATUS_CANCELED, '');
       } else {
@@ -107,7 +108,7 @@ var ChangGoogleSignInLib = {
       redirect_uri: lib.redirectUri(),
       response_type: 'id_token',
       scope: 'openid email profile',
-      nonce: lib.randomString(),
+      nonce: nonce,
       state: state,
       prompt: 'select_account',
     });

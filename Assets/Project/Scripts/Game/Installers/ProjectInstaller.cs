@@ -2,6 +2,8 @@ using Chang.Profile;
 using Chang.Resources;
 using Chang.Services;
 using Chang.Services.Auth;
+using Chang.Services.Backend;
+using Chang.UI;
 using DMZ.Legacy.LoginScreen;
 using Popup;
 using UnityEngine;
@@ -23,7 +25,7 @@ namespace Chang
             Container.BindInterfacesAndSelfTo<AddressablesAssetManager>().AsSingle();
             Container.BindInterfacesAndSelfTo<AddressablesDownloader>().AsSingle();
             Container.BindInterfacesAndSelfTo<PlayerProfile>().AsSingle();
-            
+
             BingPopupManager();
             BindLogin();
 
@@ -46,32 +48,58 @@ namespace Chang
             }
         }
 
+        private AuthorizationService _authorizationService;
+
         private void BindLogin()
         {
             var loginModel = new LogInModel();
-            
+
             var logInView = FindFirstObjectByType<LogInView>(FindObjectsInactive.Include);
             if (logInView != null)
             {
                 Container.BindInstance(logInView).AsSingle();
+                logInView.Init(loginModel, FormatLoginResponse);
             }
             else
             {
                 Debug.LogError("LogInView not found in the scene.");
             }
-            logInView.Init(loginModel, FormatLoginResponse);
-            
-            var providers = new IExternalSignInProvider[]
+
+            var identitiesPanel = FindFirstObjectByType<AccountIdentitiesPanel>(FindObjectsInactive.Include);
+            if (identitiesPanel != null)
+            {
+                Container.BindInstance(identitiesPanel).AsSingle();
+            }
+
+            var sessionStore = new BackendSessionStore(AppEnvironment.Current);
+            var sessionManager = new BackendSessionManager(sessionStore);
+            var backendClient = new BackendClient(AppEnvironment.BackendUrl, sessionManager);
+            var authClient = new KruChaangAuthClient(backendClient);
+            var providers = new IBackendAuthProvider[]
             {
                 new GoogleSignInProvider(GoogleSignInConfig.Load()),
             };
-            var loginController = new LogInController(loginModel, AppEnvironment.Current, providers);
-            Container.BindInstances(loginModel);
-            Container.BindInterfacesAndSelfTo<LogInController>().FromInstance(loginController).AsSingle();
+
+            Container.BindInstance(loginModel).AsSingle();
+            Container.BindInstance(sessionStore).AsSingle();
+            Container.BindInterfacesAndSelfTo<BackendSessionManager>().FromInstance(sessionManager).AsSingle();
+            Container.BindInstance(backendClient).AsSingle();
+            Container.BindInstance(authClient).AsSingle();
+            Container.Bind<IBackendAuthProvider[]>().FromInstance(providers).AsSingle();
+            Container.Bind<string>().WithId("BackendEnvironment").FromInstance(AppEnvironment.Current).AsSingle();
         }
 
-        private static string FormatLoginResponse(ResponseType responseType)
+        private string FormatLoginResponse(ResponseType responseType)
         {
+            if (responseType == ResponseType.Error)
+            {
+                _authorizationService ??= Container.TryResolve<AuthorizationService>();
+                if (!string.IsNullOrEmpty(_authorizationService?.LastErrorMessage))
+                {
+                    return _authorizationService.LastErrorMessage;
+                }
+            }
+
             return responseType switch
             {
                 ResponseType.DeleteFailed => LocalizationService.Localize("Login.DeleteFailed", "Couldn’t delete account. Check your connection and try again."),
@@ -86,20 +114,14 @@ namespace Chang
         private void OnApplicationPause(bool pauseStatus)
         {
             Debug.Log($"{nameof(OnApplicationPause)} = {pauseStatus}");
-            // todo chang when pause implemented (backlog)
-            // AudioListener.pause = pauseStatus;
-            // UIBus.OnApplicationPause += pauseStatus;
         }
 
-        //Unity bug that caused crash on ios: https://forum.unity.com/threads/crash-debugstringtofilepostprocessedstacktrace.1523512/#post-9513493
         private void OnApplicationFocus(bool hasFocus)
         {
-            // UIBus.OnApplicationFocus += hasFocus;
         }
 
         private void OnApplicationQuit()
         {
-            // CrashReportHandler.enableCaptureExceptions = false;
         }
     }
 }

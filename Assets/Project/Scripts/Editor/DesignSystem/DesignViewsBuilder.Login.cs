@@ -1,5 +1,6 @@
 using System.Linq;
 using Chang.Services.Auth;
+using Chang.UI;
 using Chang.UI.DesignSystem;
 using DMZ.Legacy.LoginScreen;
 using TMPro;
@@ -114,6 +115,9 @@ namespace Chang.Editor.DesignSystem
                 var logged = Child(column, "AccountState");
                 Stretch(logged);
                 var account = BottomCard(logged, "AccountCard/Default", "Account");
+                var accountFitter = GetOrAdd<ContentSizeFitter>(account);
+                accountFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+                accountFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
                 var confirm = BottomCard(logged, "AccountCard/Confirm", "Confirm");
                 var confirmFitter = GetOrAdd<ContentSizeFitter>(confirm);
                 confirmFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
@@ -125,6 +129,55 @@ namespace Chang.Editor.DesignSystem
                 var logOutBtn = ButtonOn(Q(account, "Buttons|LogOut"));
                 var deleteBtn = ButtonOn(Q(account, "Buttons|Delete"));
                 var closeBtn = ButtonOn(Q(account, "Close"));
+
+                var identitiesSection = Child(account, "IdentitiesSection");
+                var identitiesLayout = GetOrAdd<VerticalLayoutGroup>(identitiesSection);
+                identitiesLayout.spacing = 8f;
+                identitiesLayout.childControlWidth = true;
+                identitiesLayout.childControlHeight = true;
+                identitiesLayout.childForceExpandWidth = true;
+                identitiesLayout.childForceExpandHeight = false;
+                var identitiesLe = GetOrAdd<LayoutElement>(identitiesSection);
+                identitiesLe.flexibleWidth = 1f;
+                identitiesSection.SetSiblingIndex(Q(account, "Buttons").GetSiblingIndex());
+
+                var identitiesHeader = Hint(identitiesSection, "IdentitiesHeaderLbl");
+                identitiesHeader.alignment = TextAlignmentOptions.Left;
+                Localize(identitiesHeader.transform, "Login.LinkedMethods", "Sign-in methods");
+
+                var googleRow = BuildIdentityRow(identitiesSection, "GoogleIdentityRow", GoogleSignInProvider.ProviderId, "Login.MethodGoogle", "Google");
+                var passwordRow = BuildIdentityRow(identitiesSection, "PasswordIdentityRow", AccountIdentitiesPanel.PasswordProviderId, "Login.MethodPassword", "Name and password");
+
+                var lastMethodHint = Hint(identitiesSection, "LastMethodHintLbl");
+                lastMethodHint.alignment = TextAlignmentOptions.Left;
+                lastMethodHint.textWrappingMode = TextWrappingModes.Normal;
+                Localize(lastMethodHint.transform, "Login.LastMethodHint", "Keep at least one sign-in method.");
+                Hide(lastMethodHint.transform);
+
+                var accountStatus = Hint(identitiesSection, "AccountStatusLbl");
+                accountStatus.alignment = TextAlignmentOptions.Left;
+                accountStatus.textWrappingMode = TextWrappingModes.Normal;
+                accountStatus.color = PenpotDocument.ParseColor("#e04f4a");
+                var accountStatusLe = GetOrAdd<LayoutElement>(accountStatus.gameObject);
+                accountStatusLe.minWidth = 0f;
+                accountStatusLe.preferredWidth = 0f;
+                accountStatusLe.flexibleWidth = 1f;
+                Hide(accountStatus.transform);
+
+                var conflict = BottomCard(logged, "AccountCard/Confirm", "ConflictCard");
+                var conflictFitter = GetOrAdd<ContentSizeFitter>(conflict);
+                conflictFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+                conflictFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+                var conflictTitle = Q<TMP_Text>(conflict.gameObject, "Title");
+                var conflictBody = Q<TMP_Text>(conflict.gameObject, "Body");
+                Localize(conflictTitle.transform, "Login.ConflictTitle", "Account already in use");
+                Localize(conflictBody.transform, "Login.ConflictBody",
+                    "This sign-in method already belongs to another player. Your two accounts won’t be merged.");
+                Localize(Q(conflict, "Buttons|Back|Label"), "Login.Stay", "Stay");
+                Localize(Q(conflict, "Buttons|Delete|Label"), "Login.SwitchAccount", "Switch account");
+                var stayBtn = ButtonOn(Q(conflict, "Buttons|Back"));
+                var switchBtn = ButtonOn(Q(conflict, "Buttons|Delete"));
+                Hide(conflict);
 
                 Localize(Q(confirm, "Title"), "Login.DeleteTitle", "Delete account?");
                 Localize(Q(confirm, "Body"), "Login.DeleteConfirm", "All your progress will be lost. This can’t be undone.");
@@ -138,7 +191,11 @@ namespace Chang.Editor.DesignSystem
                 confirmStatusLe.minWidth = 0f;
                 confirmStatusLe.preferredWidth = 0f;
                 confirmStatusLe.flexibleWidth = 1f;
-                confirmStatus.transform.SetSiblingIndex(Q(confirm, "Buttons").GetSiblingIndex());
+                var confirmButtons = Q(confirm, "Buttons");
+                if (confirmStatus.transform.GetSiblingIndex() > confirmButtons.GetSiblingIndex())
+                {
+                    confirmStatus.transform.SetSiblingIndex(confirmButtons.GetSiblingIndex());
+                }
                 Hide(confirmStatus.transform);
                 var notSureBtn = ButtonOn(Q(confirm, "Buttons|Back"));
                 var sureBtn = ButtonOn(Q(confirm, "Buttons|Delete"));
@@ -205,7 +262,101 @@ namespace Chang.Editor.DesignSystem
                     ("_guestStatusLbl", guestStatus));
                 SetProviderButtons(view, "_providerBtns", (GoogleSignInProvider.ProviderId, googleBtn));
                 SetProviderButtons(view, "_guestProviderBtns", (GoogleSignInProvider.ProviderId, guestGoogleBtn));
+
+                var identitiesPanel = GetOrAdd<AccountIdentitiesPanel>(root);
+                Set(identitiesPanel,
+                    ("_accountCard", account.gameObject),
+                    ("_openDeleteButton", deleteBtn),
+                    ("_closeConfirmButton", notSureBtn),
+                    ("_sectionRoot", identitiesSection.gameObject),
+                    ("_headerLabel", identitiesHeader),
+                    ("_statusLabel", accountStatus),
+                    ("_lastMethodHint", lastMethodHint),
+                    ("_conflictCard", conflict.gameObject),
+                    ("_conflictTitleLabel", conflictTitle),
+                    ("_conflictBodyLabel", conflictBody),
+                    ("_stayButton", stayBtn),
+                    ("_switchButton", switchBtn));
+                SetIdentityRows(identitiesPanel, googleRow, passwordRow);
             });
+        }
+
+        private static AccountIdentitiesPanel.MethodRow BuildIdentityRow(
+            Transform parent,
+            string name,
+            string providerId,
+            string titleKey,
+            string titleFallback)
+        {
+            var row = Child(parent, name);
+            var rowLayout = GetOrAdd<HorizontalLayoutGroup>(row);
+            rowLayout.spacing = 8f;
+            rowLayout.childAlignment = TextAnchor.MiddleLeft;
+            rowLayout.childControlWidth = true;
+            rowLayout.childControlHeight = true;
+            rowLayout.childForceExpandWidth = false;
+            rowLayout.childForceExpandHeight = false;
+
+            var textCol = Child(row, "Labels");
+            var textLayout = GetOrAdd<VerticalLayoutGroup>(textCol);
+            textLayout.spacing = 2f;
+            textLayout.childControlWidth = true;
+            textLayout.childControlHeight = true;
+            textLayout.childForceExpandWidth = true;
+            textLayout.childForceExpandHeight = false;
+            GetOrAdd<LayoutElement>(textCol).flexibleWidth = 1f;
+
+            var title = Hint(textCol, "TitleLbl");
+            title.alignment = TextAlignmentOptions.Left;
+            Localize(title.transform, titleKey, titleFallback);
+
+            var detail = Hint(textCol, "DetailLbl");
+            detail.alignment = TextAlignmentOptions.Left;
+            Hide(detail.transform);
+
+            var linkBtn = CardButton("Button/Secondary", row, "LinkBtn", "Login.Link", "Link");
+            var linkLe = GetOrAdd<LayoutElement>(linkBtn.gameObject);
+            linkLe.minWidth = 96f;
+            linkLe.preferredWidth = 96f;
+            linkLe.minHeight = linkLe.preferredHeight = 44f;
+            linkLe.flexibleWidth = 0f;
+
+            var unlinkBtn = CardButton("Button/Ghost", row, "UnlinkBtn", "Login.Unlink", "Unlink");
+            var unlinkLe = GetOrAdd<LayoutElement>(unlinkBtn.gameObject);
+            unlinkLe.minWidth = 96f;
+            unlinkLe.preferredWidth = 96f;
+            unlinkLe.minHeight = unlinkLe.preferredHeight = 44f;
+            unlinkLe.flexibleWidth = 0f;
+            Hide(unlinkBtn.transform);
+
+            return new AccountIdentitiesPanel.MethodRow
+            {
+                ProviderId = providerId,
+                RowObject = row.gameObject,
+                TitleLabel = title,
+                DetailLabel = detail,
+                LinkButton = linkBtn,
+                UnlinkButton = unlinkBtn,
+            };
+        }
+
+        private static void SetIdentityRows(AccountIdentitiesPanel panel, params AccountIdentitiesPanel.MethodRow[] rows)
+        {
+            var so = new SerializedObject(panel);
+            var list = so.FindProperty("_rows");
+            list.arraySize = rows.Length;
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var element = list.GetArrayElementAtIndex(i);
+                element.FindPropertyRelative(nameof(AccountIdentitiesPanel.MethodRow.ProviderId)).stringValue = rows[i].ProviderId;
+                element.FindPropertyRelative(nameof(AccountIdentitiesPanel.MethodRow.RowObject)).objectReferenceValue = rows[i].RowObject;
+                element.FindPropertyRelative(nameof(AccountIdentitiesPanel.MethodRow.TitleLabel)).objectReferenceValue = rows[i].TitleLabel;
+                element.FindPropertyRelative(nameof(AccountIdentitiesPanel.MethodRow.DetailLabel)).objectReferenceValue = rows[i].DetailLabel;
+                element.FindPropertyRelative(nameof(AccountIdentitiesPanel.MethodRow.LinkButton)).objectReferenceValue = rows[i].LinkButton;
+                element.FindPropertyRelative(nameof(AccountIdentitiesPanel.MethodRow.UnlinkButton)).objectReferenceValue = rows[i].UnlinkButton;
+            }
+
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>"Continue with Google": the design's Secondary button with the Google logo in its icon slot.</summary>

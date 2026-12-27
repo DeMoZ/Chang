@@ -36,7 +36,7 @@ Installers live in `Scripts/Game/Installers/`. Every binding is `AsSingle`. Sign
 
 | Installer | Context | Binds |
 |---|---|---|
-| `ProjectInstaller` | ProjectContext (lives for the whole app) | `ErrorHandler`, `EditorRestartTrigger` (Editor only), `MainScreenBus`, `AddressablesAssetManager` (as `IResourcesManager`), `AddressablesDownloader`, `PlayerProfile`, `AuthorizationService`, `ProfileService`, `LocalizationService`, `LanguagesConfig`, `PopupManager` (found in the scene), LogIn MVC |
+| `ProjectInstaller` | ProjectContext (lives for the whole app) | `ErrorHandler`, `EditorRestartTrigger` (Editor only), `MainScreenBus`, `AddressablesAssetManager` (as `IResourcesManager`), `AddressablesDownloader`, `PlayerProfile`, `BackendSessionStore`, `BackendSessionManager`, `BackendClient`, `KruChaangAuthClient`, `IBackendAuthProvider[]`, `AccountIdentitiesPanel` (optional scene ref), `AuthorizationService`, `ProfileService`, `LocalizationService`, `LanguagesConfig`, `PopupManager` (found in the scene), `LogInModel` / `LogInView` |
 | `BootstrapInstaller` | Bootstrap | `Bootstrap` |
 | `RebootInstaller` | Reboot | `Reboot` |
 | `GameInstaller` | Game | `Game`, `GameFSM`, `GameBus`, `RepetitionService`, `RepetitionLessonBuilder`, `SectionSortService`, `WordPathHelper`, `ScreenManager`, `RepetitionConfig`, every View (as `[SerializeField]` scene references) and every screen controller |

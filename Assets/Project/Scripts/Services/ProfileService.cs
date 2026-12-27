@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Threading;
 using Chang.Core;
 using Chang.Profile;
+using Chang.Services.Auth;
+using Chang.Services.Backend;
 using Chang.Services.DataProvider;
 using Cysharp.Threading.Tasks;
 using Zenject;
@@ -14,57 +16,69 @@ namespace Chang.Services
     {
         private readonly PlayerProfile _playerProfile;
         private readonly PrefsDataProvider _prefsDataProvider;
-        private readonly UnityCloudDataProvider _unityCloudDataProvider;
+        private readonly BackendDataProvider _backendDataProvider;
         private readonly LanguagesConfig _languagesConfig;
 
+        private readonly HashSet<string> _changedVocabularyKeys = new();
+        private readonly HashSet<string> _changedSentenceKeys = new();
         private bool _isVocabularyChanged;
         private bool _isSentencesChanged;
 
         public ProgressData<VocabularyQuestLog> VocabularyProgress => _playerProfile.VocabularyProgress;
         public ProgressData<SentenceQuestLog> SentencesProgress => _playerProfile.SentencesProgress;
         public ProfileData ProfileData => _playerProfile.ProfileData;
-        public string PlayerId => _unityCloudDataProvider.PlayerId;
+        public string PlayerId => _backendDataProvider.PlayerId;
         public Dictionary<string, VocabularySection> ReorderedVocabularySections => _playerProfile.ReorderedVocabularySections;
         public Dictionary<string, SentencesSection> ReorderedSentencesSections => _playerProfile.ReorderedSentencesSections;
         public Languages LearnLanguage => _playerProfile.ProfileData.LearnLanguage;
         public string ReorderedSectionKey(string section) => $"{LearnLanguage}/{section}";
-        
+
         [Inject]
-        public ProfileService(PlayerProfile playerProfile, ErrorHandler errorHandler, AuthorizationService authorizationService,
-            LanguagesConfig languagesConfig)
+        public ProfileService(
+            PlayerProfile playerProfile,
+            ErrorHandler errorHandler,
+            AuthorizationService authorizationService,
+            LanguagesConfig languagesConfig,
+            BackendClient backendClient,
+            BackendSessionManager sessionManager)
         {
             _playerProfile = playerProfile;
             _languagesConfig = languagesConfig;
             _prefsDataProvider = new PrefsDataProvider();
-            _unityCloudDataProvider = new UnityCloudDataProvider(errorHandler, authorizationService.RequestAuthentication);
-            authorizationService.SetGuestUpgradeHandlers(KeepGuestDataForMergeAsync, DropPendingGuestData);
-            authorizationService.SetAccountDeleteHandlers(
-                async () =>
-                {
-                    await _unityCloudDataProvider.EraseAllAsync(_cts.Token);
-                    ResetPlayerData();
-                },
-                () =>
-                {
-                    _prefsDataProvider.Clear();
-                    _prefsDataProvider.DeletePendingGuestData();
-                });
+            _backendDataProvider = new BackendDataProvider(backendClient, sessionManager, errorHandler, authorizationService.RequestAuthentication);
+            authorizationService.SetGuestUpgradeHandlers(FlushLocalChangesAsync, ClearLocalDataOnSwitch);
+            authorizationService.SetAccountDeleteHandlers(ClearLocalDataAfterDelete);
+            authorizationService.SetLogoutCleanupHandler(ClearLocalDataAfterDelete);
         }
 
-        private void ResetPlayerData()
+        private void ClearLocalDataOnSwitch()
         {
+            _backendDataProvider.InvalidateCache();
+            _changedVocabularyKeys.Clear();
+            _changedSentenceKeys.Clear();
+            _isVocabularyChanged = false;
+            _isSentencesChanged = false;
+            _prefsDataProvider.Clear();
+            _prefsDataProvider.DeletePendingGuestData();
+            Debug.Log("ClearLocalDataOnSwitch: local cache cleared for account switch.");
+        }
+
+        private void ClearLocalDataAfterDelete()
+        {
+            _backendDataProvider.InvalidateCache();
             _playerProfile.ProfileData = new ProfileData { NativeLanguage = _languagesConfig.GetDeviceLanguage(UnityEngine.Application.systemLanguage) };
-            _playerProfile.ProfileData.SetPlayerId(_unityCloudDataProvider.PlayerId);
             Languages language = _playerProfile.ProfileData.LearnLanguage;
             _playerProfile.VocabularyProgressDict.Clear();
             _playerProfile.SentencesProgressDict.Clear();
             _playerProfile.VocabularyProgressDict[language] = new ProgressData<VocabularyQuestLog>();
             _playerProfile.SentencesProgressDict[language] = new ProgressData<SentenceQuestLog>();
+            _changedVocabularyKeys.Clear();
+            _changedSentenceKeys.Clear();
             _isVocabularyChanged = false;
             _isSentencesChanged = false;
             _prefsDataProvider.Clear();
             _prefsDataProvider.DeletePendingGuestData();
-            Debug.Log("ResetPlayerData: the profile and progress are empty in memory and locally.");
+            Debug.Log("ClearLocalDataAfterDelete: profile and progress cleared in memory and locally.");
         }
 
         public void Dispose()
@@ -72,66 +86,65 @@ namespace Chang.Services
             _cts.Cancel();
             _cts.Dispose();
             _prefsDataProvider.Dispose();
-            _unityCloudDataProvider.Dispose();
+            _backendDataProvider.Dispose();
         }
 
-        /// <summary>
-        /// Loads the cloud and the local data, the newer one wins.
-        /// The local data of another player is ignored.
-        /// The data of a guest who signed in to this account is merged first, see <see cref="MergePendingGuestDataAsync"/>
-        /// </summary>
-        /// <returns>false if the player is not authenticated, authentication is requested then</returns>
         public async UniTask<bool> LoadStoredData(CancellationToken ct)
         {
-            if (!_unityCloudDataProvider.CheckSession())
+            if (!_backendDataProvider.CheckSession())
             {
                 return false;
             }
 
-            string playerId = _unityCloudDataProvider.PlayerId;
-            await MergePendingGuestDataAsync(playerId, ct);
+            _backendDataProvider.InvalidateCache();
+            string playerId = _backendDataProvider.PlayerId;
 
-            ProfileData cloudProfile = await _unityCloudDataProvider.LoadProfileDataAsync(ct);
+            ProfileData backendProfile = await _backendDataProvider.LoadProfileDataAsync(ct);
             ProfileData prefsProfile = await _prefsDataProvider.LoadProfileDataAsync(ct);
 
             if (prefsProfile != null && prefsProfile.UnityCloudSavePlayerId != playerId)
             {
-                Debug.LogWarning($"Local data belongs to the player: {prefsProfile.UnityCloudSavePlayerId}, it is deleted.");
+                Debug.LogWarning($"Local data belongs to another player: {prefsProfile.UnityCloudSavePlayerId}, it is deleted.");
                 _prefsDataProvider.Clear();
                 prefsProfile = null;
             }
 
-            ProfileData profile = SelectNewer(cloudProfile, prefsProfile, data => data.UtcTime)
+            ProfileData profile = SelectNewer(backendProfile, prefsProfile, data => UtcTimeUtil.TruncateToMillis(data.UtcTime))
                 ?? new ProfileData { NativeLanguage = _languagesConfig.GetDeviceLanguage(UnityEngine.Application.systemLanguage) };
             profile.SetPlayerId(playerId);
+            profile.SetTime(UtcTimeUtil.TruncateToMillis(profile.UtcTime));
             Languages language = profile.LearnLanguage;
 
-            ProgressData<VocabularyQuestLog> cloudVocabulary = await _unityCloudDataProvider.LoadVocabularyProgressDataAsync(language, ct);
-            ProgressData<SentenceQuestLog> cloudSentences = await _unityCloudDataProvider.LoadSentencesProgressDataAsync(language, ct);
+            ProgressData<VocabularyQuestLog> backendVocabulary = await _backendDataProvider.LoadVocabularyProgressDataAsync(language, ct);
+            ProgressData<SentenceQuestLog> backendSentences = await _backendDataProvider.LoadSentencesProgressDataAsync(language, ct);
             ProgressData<VocabularyQuestLog> prefsVocabulary = await _prefsDataProvider.LoadVocabularyProgressDataAsync(language, ct);
             ProgressData<SentenceQuestLog> prefsSentences = await _prefsDataProvider.LoadSentencesProgressDataAsync(language, ct);
 
-            ProgressData<VocabularyQuestLog> vocabulary = SelectNewer(cloudVocabulary, prefsVocabulary, data => data.UtcTime);
-            ProgressData<SentenceQuestLog> sentences = SelectNewer(cloudSentences, prefsSentences, data => data.UtcTime);
+            ProgressData<VocabularyQuestLog> vocabulary = SelectNewer(backendVocabulary, prefsVocabulary, data => UtcTimeUtil.TruncateToMillis(data.UtcTime));
+            ProgressData<SentenceQuestLog> sentences = SelectNewer(backendSentences, prefsSentences, data => UtcTimeUtil.TruncateToMillis(data.UtcTime));
 
             _playerProfile.ProfileData = profile;
             _playerProfile.VocabularyProgressDict[language] = vocabulary ?? new ProgressData<VocabularyQuestLog>();
             _playerProfile.SentencesProgressDict[language] = sentences ?? new ProgressData<SentenceQuestLog>();
+            _changedVocabularyKeys.Clear();
+            _changedSentenceKeys.Clear();
             _isVocabularyChanged = false;
             _isSentencesChanged = false;
 
-            // only the local data that won goes to the cloud, the defaults never overwrite the cloud
             if (profile == prefsProfile)
             {
-                await _unityCloudDataProvider.SaveProfileDataAsync(profile, ct);
+                await _backendDataProvider.SaveProfileDataAsync(profile, ct);
             }
 
-            await _unityCloudDataProvider.SaveProgressDataAsync(language,
-                vocabulary == prefsVocabulary ? vocabulary : null,
-                sentences == prefsSentences ? sentences : null,
-                ct);
+            if (vocabulary == prefsVocabulary || sentences == prefsSentences)
+            {
+                var merged = await _backendDataProvider.SaveChangedProgressAsync(language,
+                    vocabulary == prefsVocabulary ? vocabulary?.Log?.Values : null,
+                    sentences == prefsSentences ? sentences?.Log?.Values : null,
+                    ct);
+                ApplyMergedProgress(language, merged);
+            }
 
-            // the local data is synchronized with the cloud one and gets the player id
             await _prefsDataProvider.SaveProfileDataAsync(_playerProfile.ProfileData, ct);
             await _prefsDataProvider.SaveProgressDataAsync(language, _playerProfile.VocabularyProgress, _playerProfile.SentencesProgress, ct);
             RefreshPrefsDataView();
@@ -141,31 +154,125 @@ namespace Chang.Services
 
         public async UniTask SaveProfileDataAsync(CancellationToken ct)
         {
-            _playerProfile.ProfileData.SetTime(DateTime.UtcNow);
+            _playerProfile.ProfileData.SetTime(UtcTimeUtil.TruncateToMillis(DateTime.UtcNow));
 
             await _prefsDataProvider.SaveProfileDataAsync(_playerProfile.ProfileData, ct);
-            await _unityCloudDataProvider.SaveProfileDataAsync(_playerProfile.ProfileData, ct);
+            await _backendDataProvider.SaveProfileDataAsync(_playerProfile.ProfileData, ct);
             RefreshPrefsDataView();
         }
 
-        /// <summary>
-        /// Saves only the progress changed since the last save, the cloud gets it in one request
-        /// </summary>
         public async UniTask SaveProgressAsync(CancellationToken ct)
+        {
+            await SaveProgressWithResultAsync(ct);
+        }
+
+        public async UniTask<bool> SaveProgressWithResultAsync(CancellationToken ct)
         {
             if (!_isVocabularyChanged && !_isSentencesChanged)
             {
-                return;
+                return true;
             }
 
-            ProgressData<VocabularyQuestLog> vocabulary = _isVocabularyChanged ? _playerProfile.VocabularyProgress : null;
-            ProgressData<SentenceQuestLog> sentences = _isSentencesChanged ? _playerProfile.SentencesProgress : null;
+            var savedVocabKeys = new List<string>(_changedVocabularyKeys);
+            var savedSentenceKeys = new List<string>(_changedSentenceKeys);
+            bool vocabWasChanged = _isVocabularyChanged;
+            bool sentencesWasChanged = _isSentencesChanged;
+
+            var changedVocab = new List<VocabularyQuestLog>();
+            if (vocabWasChanged)
+            {
+                foreach (string key in savedVocabKeys)
+                {
+                    if (_playerProfile.VocabularyProgress.Log.TryGetValue(key, out VocabularyQuestLog log))
+                    {
+                        changedVocab.Add(log);
+                    }
+                }
+            }
+
+            var changedSentences = new List<SentenceQuestLog>();
+            if (sentencesWasChanged)
+            {
+                foreach (string key in savedSentenceKeys)
+                {
+                    if (_playerProfile.SentencesProgress.Log.TryGetValue(key, out SentenceQuestLog log))
+                    {
+                        changedSentences.Add(log);
+                    }
+                }
+            }
+
+            ProgressData<VocabularyQuestLog> vocabulary = vocabWasChanged ? _playerProfile.VocabularyProgress : null;
+            ProgressData<SentenceQuestLog> sentences = sentencesWasChanged ? _playerProfile.SentencesProgress : null;
+            _changedVocabularyKeys.Clear();
+            _changedSentenceKeys.Clear();
             _isVocabularyChanged = false;
             _isSentencesChanged = false;
 
             await _prefsDataProvider.SaveProgressDataAsync(LearnLanguage, vocabulary, sentences, ct);
-            await _unityCloudDataProvider.SaveProgressDataAsync(LearnLanguage, vocabulary, sentences, ct);
+
+            if (changedVocab.Count == 0 && changedSentences.Count == 0)
+            {
+                RefreshPrefsDataView();
+                return true;
+            }
+
+            BackendProgressPayload merged = await _backendDataProvider.SaveChangedProgressAsync(LearnLanguage, changedVocab, changedSentences, ct);
+            if (merged == null)
+            {
+                foreach (string key in savedVocabKeys)
+                {
+                    _changedVocabularyKeys.Add(key);
+                }
+
+                foreach (string key in savedSentenceKeys)
+                {
+                    _changedSentenceKeys.Add(key);
+                }
+
+                _isVocabularyChanged |= vocabWasChanged;
+                _isSentencesChanged |= sentencesWasChanged;
+                RefreshPrefsDataView();
+                return false;
+            }
+
+            ApplyMergedProgress(LearnLanguage, merged);
+            await _prefsDataProvider.SaveProgressDataAsync(LearnLanguage,
+                _playerProfile.VocabularyProgressDict.TryGetValue(LearnLanguage, out var mv) ? mv : null,
+                _playerProfile.SentencesProgressDict.TryGetValue(LearnLanguage, out var ms) ? ms : null,
+                ct);
             RefreshPrefsDataView();
+            return true;
+        }
+
+        private void ApplyMergedProgress(Languages language, BackendProgressPayload merged)
+        {
+            if (merged == null)
+            {
+                return;
+            }
+
+            if (merged.Words != null && merged.Words.Count > 0)
+            {
+                if (!_playerProfile.VocabularyProgressDict.TryGetValue(language, out var vocab) || vocab == null)
+                {
+                    vocab = new ProgressData<VocabularyQuestLog>();
+                    _playerProfile.VocabularyProgressDict[language] = vocab;
+                }
+
+                BackendDataProvider.UpsertVocabulary(vocab, merged.Words);
+            }
+
+            if (merged.Sentences != null && merged.Sentences.Count > 0)
+            {
+                if (!_playerProfile.SentencesProgressDict.TryGetValue(language, out var sentences) || sentences == null)
+                {
+                    sentences = new ProgressData<SentenceQuestLog>();
+                    _playerProfile.SentencesProgressDict[language] = sentences;
+                }
+
+                BackendDataProvider.UpsertSentences(sentences, merged.Sentences);
+            }
         }
 
         public void AddVocabularyLog(string key, bool isCorrect, bool needIncrement = true)
@@ -179,10 +286,11 @@ namespace Chang.Services
                 logs[key] = questLog;
             }
 
-            LogUnit logUnit = new LogUnit(DateTime.UtcNow, isCorrect, needIncrement);
+            LogUnit logUnit = new LogUnit(UtcTimeUtil.TruncateToMillis(DateTime.UtcNow), isCorrect, needIncrement);
             _playerProfile.VocabularyProgress.SetTime(logUnit.UtcTime);
             questLog.SetTime(logUnit.UtcTime);
             questLog.AddLog(logUnit);
+            _changedVocabularyKeys.Add(key);
             _isVocabularyChanged = true;
         }
 
@@ -196,11 +304,12 @@ namespace Chang.Services
                 questLog = new SentenceQuestLog(key);
                 logs[key] = questLog;
             }
-            
-            LogUnit logUnit = new LogUnit(DateTime.UtcNow, isCorrect, needIncrement);
+
+            LogUnit logUnit = new LogUnit(UtcTimeUtil.TruncateToMillis(DateTime.UtcNow), isCorrect, needIncrement);
             _playerProfile.SentencesProgress.SetTime(logUnit.UtcTime);
             questLog.SetTime(logUnit.UtcTime);
             questLog.AddLog(logUnit);
+            _changedSentenceKeys.Add(key);
             _isSentencesChanged = true;
         }
 
@@ -227,14 +336,13 @@ namespace Chang.Services
 
             return 0;
         }
-        
+
         public bool TryGetVocabularyLog(string key, out VocabularyQuestLog vocabularyQuestLog)
         {
             Dictionary<string, VocabularyQuestLog> logs = _playerProfile.VocabularyProgress.Log;
             return logs.TryGetValue(key, out vocabularyQuestLog);
         }
 
-        /// <returns>the newer data, the first one on equal time</returns>
         private static T SelectNewer<T>(T first, T second, Func<T, DateTime> getUtcTime) where T : class
         {
             if (first == null || second == null)
