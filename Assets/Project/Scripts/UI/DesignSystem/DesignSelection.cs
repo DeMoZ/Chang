@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.UI.ProceduralImage;
@@ -141,6 +142,11 @@ namespace Chang.UI.DesignSystem
             for (var i = 0; i < t.childCount; i++)
             {
                 var child = t.GetChild(i);
+                if (child.TryGetComponent<TMP_SubMeshUI>(out _))
+                {
+                    continue;
+                }
+
                 var key = child.name.StartsWith("#") ? child.name : (index++).ToString();
                 Walk(child, path + "/" + key, visit);
             }
