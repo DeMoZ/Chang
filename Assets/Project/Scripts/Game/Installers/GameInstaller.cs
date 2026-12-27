@@ -41,6 +41,8 @@ namespace Chang
             Container.BindInterfacesAndSelfTo<RepetitionService>().AsSingle();
             Container.BindInterfacesAndSelfTo<RepetitionLessonBuilder>().AsSingle();
             Container.BindInterfacesAndSelfTo<SectionSortService>().AsSingle();
+            Container.BindInterfacesAndSelfTo<DailyActivityService>().AsSingle();
+            Container.BindInterfacesAndSelfTo<PhraseOfTheDayService>().AsSingle();
             Container.BindInterfacesAndSelfTo<WordPathHelper>().AsSingle();
             Container.BindInterfacesAndSelfTo<ScreenManager>().AsSingle();
 

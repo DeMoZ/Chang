@@ -20,8 +20,8 @@ namespace Chang.Editor.DesignSystem
 
         private static void BuildMainUi(Items items)
         {
-            var vocabulary = BuildBook<BookVocabularyView>("Words - Book", "BookVocabularyView", items, "Lobby.Tab.Words", null);
-            var sentences = BuildBook<BookSentencesView>("Sentences - Book", "BookSentencesView", items, "Lobby.Tab.Sentences", "Content|Preview");
+            var vocabulary = BuildBook<BookVocabularyView>("Words - Book", "BookVocabularyView", items, "Lobby.Tab.Words");
+            var sentences = BuildBook<BookSentencesView>("Sentences - Book", "BookSentencesView", items, "Lobby.Tab.Sentences");
             var repetition = BuildRepetition(items);
             var profile = BuildProfile();
             var mascotEditor = BuildMascotEditor();
@@ -110,18 +110,16 @@ namespace Chang.Editor.DesignSystem
         }
 
         /// <summary>A vocabulary or sentences book: the design screen made scrollable, sections created by the view.</summary>
-        private static GameObject BuildBook<TView>(string screen, string name, Items items, string titleKey, string extraToHide) where TView : BookView
+        private static GameObject BuildBook<TView>(string screen, string name, Items items, string titleKey) where TView : BookView
         {
             return BuildVariant(Screen(screen), $"{ViewsRoot}/{name}.prefab", root =>
             {
                 var content = (RectTransform)Q(root, "Content");
                 Hide(root, $"Chang DS / TabBar / {(typeof(TView) == typeof(BookSentencesView) ? "Sentences" : "Words")}");
                 HideAll(content.Cast<Transform>().Where(t => t.name.StartsWith("Chang DS") || t.name.StartsWith("Section ·")));
-                Hide(root, "Content|Header|StreakChip");
-                if (extraToHide != null)
-                {
-                    Hide(root, extraToHide);
-                }
+                var streakChip = Q(root, "Content|Header|StreakChip");
+                Show(streakChip);
+                var streakText = streakChip.GetComponentInChildren<TMP_Text>(true);
 
                 Localize(Q(root, "Content|Header|Titles|Title"), titleKey);
                 var scroll = Scroll(root, content, TabBarClearance);
@@ -149,7 +147,45 @@ namespace Chang.Editor.DesignSystem
                     ("content", content),
                     ("sectionsColors", sectionsColors),
                     ("lessonMarkColors", markColors),
-                    ("lessonPathOffsets", LessonPathOffsets));
+                    ("lessonPathOffsets", LessonPathOffsets),
+                    ("streakText", streakText));
+
+                if (view is BookSentencesView)
+                {
+                    var preview = Q(root, "Content|Preview");
+                    Show(preview);
+                    var previewTexts = preview.Cast<Transform>()
+                        .Select(t => t.GetComponent<TMP_Text>())
+                        .Where(t => t != null)
+                        .ToList();
+                    if (previewTexts.Count < 4)
+                    {
+                        throw new System.InvalidOperationException($"Expected 4 TMP_Text children under 'Content|Preview', found {previewTexts.Count}");
+                    }
+
+                    Localize(previewTexts[0].transform, "Lobby.Sentences.PhraseOfTheDay", "Phrase of the day");
+                    for (int i = 1; i < 4; i++)
+                    {
+                        previewTexts[i].textWrappingMode = TextWrappingModes.Normal;
+                        var noShrink = previewTexts[i].GetComponent<LayoutNoShrink>();
+                        if (noShrink != null)
+                        {
+                            noShrink.enabled = false;
+                        }
+
+                        var le = previewTexts[i].GetComponent<LayoutElement>();
+                        if (le != null)
+                        {
+                            le.minWidth = le.preferredWidth = -1f;
+                        }
+                    }
+
+                    Set(view,
+                        ("phraseCardRoot", preview.gameObject),
+                        ("phraseLearnText", previewTexts[1]),
+                        ("phrasePhoneticsText", previewTexts[2]),
+                        ("phraseTranslationText", previewTexts[3]));
+                }
             });
         }
 
@@ -229,8 +265,24 @@ namespace Chang.Editor.DesignSystem
             {
                 var content = (RectTransform)Q(root, "Content");
                 Hide(root, "Chang DS / TabBar / Profile");
-                // No data for streak and daily goal yet.
-                Hide(root, "Content|Cards");
+                var cards = Q(root, "Content|Cards");
+                Show(cards);
+                var streakCard = Q(cards, "Chang DS / StreakCard");
+                var dailyGoal = Q(cards, "Chang DS / DailyGoal");
+                var streakLabel = Q(streakCard, "Label");
+                var dailyGoalLabel = Q(dailyGoal, "Label");
+                var dailyGoalValue = Q(dailyGoal, "Value");
+                Localize(streakLabel, "Lobby.Profile.DayStreak", "day streak · วันติดต่อกัน");
+                Localize(dailyGoalLabel, "Lobby.Profile.DailyGoal", "Daily goal");
+                FitWidth(streakLabel, 196f, TextAlignmentOptions.Left, 11f);
+                FitWidth(dailyGoalLabel, 196f, TextAlignmentOptions.Left);
+                FitWidth(dailyGoalValue, 196f, TextAlignmentOptions.Left);
+                var valueLe = dailyGoalValue.GetComponent<LayoutElement>();
+                if (valueLe != null)
+                {
+                    valueLe.minHeight = valueLe.preferredHeight = 32f;
+                }
+                var dailyGoalBar = FillBar(Q(dailyGoal, "Bar"));
                 var editMascot = Q(root, "Content|Hero|Avatar|EditMascot");
                 editMascot.gameObject.SetActive(true);
                 var avatar = MascotPicture(Q(root, "Content|Hero|Avatar|Circle|Mascot / Chang"), MascotFraming.Face);
@@ -273,7 +325,10 @@ namespace Chang.Editor.DesignSystem
                     ("changeLanguageBtn", ButtonOn(languageRow)),
                     ("genderSelection", selection),
                     ("mascotImage", avatar),
-                    ("editMascotBtns", Objects(new[] { ButtonOn(editMascot), ButtonOn(mascotRow) })));
+                    ("editMascotBtns", Objects(new[] { ButtonOn(editMascot), ButtonOn(mascotRow) })),
+                    ("streakValueText", Q<TMP_Text>(streakCard.gameObject, "Row|Value")),
+                    ("dailyGoalValueText", dailyGoalValue.GetComponent<TMP_Text>()),
+                    ("dailyGoalBar", dailyGoalBar));
             });
         }
 
@@ -616,7 +671,7 @@ namespace Chang.Editor.DesignSystem
         private static void Hide(Transform root, string path) => Hide(Q(root, path));
 
         /// <summary>One-line text that shrinks (down from its design size) to fit the given width: long words and translations.</summary>
-        private static void FitWidth(Transform text, float width)
+        private static void FitWidth(Transform text, float width, TextAlignmentOptions alignment = TextAlignmentOptions.Center, float minFontSize = 14f)
         {
             var tmp = text.GetComponent<TMP_Text>();
             // Auto-size rewrites the current size, so the design size is read from the generated prefab.
@@ -624,11 +679,11 @@ namespace Chang.Editor.DesignSystem
             var designSize = source != null && !source.enableAutoSizing ? source.fontSize : tmp.fontSizeMax;
             tmp.enableAutoSizing = true;
             tmp.fontSizeMax = designSize;
-            tmp.fontSizeMin = Mathf.Min(14f, designSize);
+            tmp.fontSizeMin = Mathf.Min(minFontSize, designSize);
             // With wrapping on and the height of one line, a word that is too wide makes TMP shrink the size.
             tmp.textWrappingMode = TextWrappingModes.Normal;
             tmp.overflowMode = TextOverflowModes.Overflow;
-            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.alignment = alignment;
             var le = GetOrAdd<LayoutElement>(text);
             le.minWidth = le.preferredWidth = width;
             le.minHeight = le.preferredHeight = Mathf.Ceil(designSize * 1.3f);

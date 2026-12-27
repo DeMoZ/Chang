@@ -39,7 +39,7 @@ Installers live in `Scripts/Game/Installers/`. Every binding is `AsSingle`. Sign
 | `ProjectInstaller` | ProjectContext (lives for the whole app) | `ErrorHandler`, `EditorRestartTrigger` (Editor only), `MainScreenBus`, `AddressablesAssetManager` (as `IResourcesManager`), `AddressablesDownloader`, `PlayerProfile`, `AuthorizationService`, `ProfileService`, `LocalizationService`, `LanguagesConfig`, `PopupManager` (found in the scene), LogIn MVC |
 | `BootstrapInstaller` | Bootstrap | `Bootstrap` |
 | `RebootInstaller` | Reboot | `Reboot` |
-| `GameInstaller` | Game | `Game`, `GameFSM`, `GameBus`, `RepetitionService`, `RepetitionLessonBuilder`, `SectionSortService`, `WordPathHelper`, `ScreenManager`, `RepetitionConfig`, every View (as `[SerializeField]` scene references) and every screen controller |
+| `GameInstaller` | Game | `Game`, `GameFSM`, `GameBus`, `RepetitionService`, `RepetitionLessonBuilder`, `SectionSortService`, `DailyActivityService`, `PhraseOfTheDayService`, `WordPathHelper`, `ScreenManager`, `RepetitionConfig`, every View (as `[SerializeField]` scene references) and every screen controller |
 
 **FSM states are not bound in the container.** They are created with `new`, and their dependencies are injected by `DiContainer.Inject(state)` into `[Inject]` fields.
 

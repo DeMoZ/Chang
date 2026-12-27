@@ -1,6 +1,7 @@
 using System;
 using Chang.Mascot;
 using Chang.Profile;
+using Chang.Services;
 using Chang.UI;
 using Chang.UI.DesignSystem;
 using TMPro;
@@ -32,6 +33,10 @@ namespace Chang
 
         [Tooltip("Buttons that open the mascot editor (the pencil on the avatar, the \"My mascot\" row)")]
         [SerializeField] private Button[] editMascotBtns = Array.Empty<Button>();
+
+        [SerializeField] private TMP_Text streakValueText;
+        [SerializeField] private TMP_Text dailyGoalValueText;
+        [SerializeField] private LoadingFillBar dailyGoalBar;
         
         private Action _onLogOutClick;
         private Action _onChangeNameClick;
@@ -101,6 +106,28 @@ namespace Chang
             if (userIdText != null)
             {
                 userIdText.text = userId;
+            }
+        }
+
+        public void SetStreak(int streakDays)
+        {
+            if (streakValueText != null)
+            {
+                streakValueText.text = streakDays.ToString();
+            }
+        }
+
+        public void SetDailyGoal(int completedLessons, int targetLessons)
+        {
+            if (dailyGoalValueText != null)
+            {
+                string format = LocalizationService.Localize("Lobby.Profile.DailyGoalLessons", "{0} / {1} lessons");
+                dailyGoalValueText.text = string.Format(format, completedLessons, targetLessons);
+            }
+
+            if (dailyGoalBar != null)
+            {
+                dailyGoalBar.SetProgress(targetLessons > 0 ? (float)completedLessons / targetLessons : 0f);
             }
         }
 

@@ -21,6 +21,8 @@ namespace Chang.Sentences
         private readonly RepetitionService _repetitionService;
         private readonly RepetitionLessonBuilder _repetitionLessonBuilder;
         private readonly SectionSortService _sectionSortService;
+        private readonly DailyActivityService _dailyActivityService;
+        private readonly PhraseOfTheDayService _phraseOfTheDayService;
 
         private Dictionary<string, Lesson> _lessons = new();
         private Dictionary<string, SectionBlock> _sectionBlocks = new();
@@ -35,7 +37,9 @@ namespace Chang.Sentences
             ProfileService profileService,
             RepetitionService repetitionService,
             RepetitionLessonBuilder repetitionLessonBuilder,
-            SectionSortService sectionSortService)
+            SectionSortService sectionSortService,
+            DailyActivityService dailyActivityService,
+            PhraseOfTheDayService phraseOfTheDayService)
         {
             _gameBus = gameBus;
             _mainScreenBus = mainScreenBus;
@@ -44,6 +48,8 @@ namespace Chang.Sentences
             _repetitionService = repetitionService;
             _repetitionLessonBuilder = repetitionLessonBuilder;
             _sectionSortService = sectionSortService;
+            _dailyActivityService = dailyActivityService;
+            _phraseOfTheDayService = phraseOfTheDayService;
 
             _cts = new CancellationTokenSource();
         }
@@ -69,6 +75,8 @@ namespace Chang.Sentences
             _sectionBlocks.Clear();
             _lessons.Clear();
             _view.Clear();
+            _view.SetStreak(_dailyActivityService.GetCurrentStreak());
+            _view.SetPhraseOfTheDay(_phraseOfTheDayService.GetPhraseOfTheDay());
 
             for (int i = 0; i < _gameBus.SentencesBook.Sections.Count; i++)
             {

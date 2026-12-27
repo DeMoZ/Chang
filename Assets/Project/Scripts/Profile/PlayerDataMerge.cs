@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace Chang.Profile
@@ -54,8 +55,58 @@ namespace Chang.Profile
                 account.Mascot = guest.Mascot ?? account.Mascot;
             }
 
+            MergeDailyActivity(account, guest);
+
             return account;
         }
+
+        private static void MergeDailyActivity(ProfileData account, ProfileData guest)
+        {
+            bool hasAccountDate = TryParseLocalDate(account.LastLessonLocalDate, out DateTime accountDate);
+            bool hasGuestDate = TryParseLocalDate(guest.LastLessonLocalDate, out DateTime guestDate);
+
+            if (!hasAccountDate && !hasGuestDate)
+            {
+                return;
+            }
+
+            if (!hasAccountDate)
+            {
+                account.StreakDays = Math.Max(0, guest.StreakDays);
+                account.DailyGoalLessons = Math.Max(0, guest.DailyGoalLessons);
+                account.LastLessonLocalDate = guest.LastLessonLocalDate;
+                return;
+            }
+
+            if (!hasGuestDate)
+            {
+                return;
+            }
+
+            if (accountDate == guestDate)
+            {
+                account.StreakDays = Math.Max(Math.Max(0, account.StreakDays), Math.Max(0, guest.StreakDays));
+                account.DailyGoalLessons = Math.Max(0, account.DailyGoalLessons) + Math.Max(0, guest.DailyGoalLessons);
+                return;
+            }
+
+            bool guestIsNewer = guestDate > accountDate;
+            DateTime newerDate = guestIsNewer ? guestDate : accountDate;
+            DateTime olderDate = guestIsNewer ? accountDate : guestDate;
+            ProfileData newer = guestIsNewer ? guest : account;
+            ProfileData older = guestIsNewer ? account : guest;
+
+            int mergedStreak = newerDate == olderDate.AddDays(1)
+                ? Math.Max(Math.Max(0, newer.StreakDays), Math.Max(0, older.StreakDays) + 1)
+                : Math.Max(0, newer.StreakDays);
+
+            account.LastLessonLocalDate = newer.LastLessonLocalDate;
+            account.DailyGoalLessons = Math.Max(0, newer.DailyGoalLessons);
+            account.StreakDays = mergedStreak;
+        }
+
+        private static bool TryParseLocalDate(string value, out DateTime date) =>
+            DateTime.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
 
         public static ProgressData<T> MergeProgress<T>(ProgressData<T> account, ProgressData<T> guest) where T : IQuestLog
         {

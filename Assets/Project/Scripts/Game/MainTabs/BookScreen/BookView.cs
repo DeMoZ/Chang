@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -19,7 +20,18 @@ namespace Chang.GameBook
         [Tooltip("Horizontal offsets of consecutive lessons inside a section, repeated: draws the zig-zag lesson path. Empty = no offset.")]
         [SerializeField] private float[] lessonPathOffsets = { };
 
+        [Header("Design (optional)")]
+        [SerializeField] private TMP_Text streakText;
+
         private readonly List<GameObject> _created = new();
+
+        public void SetStreak(int streakDays)
+        {
+            if (streakText != null)
+            {
+                streakText.text = streakDays.ToString();
+            }
+        }
         
         public Color GetNextColor(int index) => sectionsColors.colorKeys[index % sectionsColors.colorKeys.Length].color;
         public Color GetLessonColor(float index) => lessonMarkColors.Evaluate(index);

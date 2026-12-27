@@ -18,6 +18,7 @@ namespace Chang
         private readonly LocalizationService _localizationService;
         private readonly LanguagesConfig _languagesConfig;
         private readonly MascotEditorController _mascotEditorController;
+        private readonly DailyActivityService _dailyActivityService;
 
         private PopupController<ChangeNamePopupModel> _changeNameController;
         private PopupController<ChangeGenderPopupModel> _changeGenderController;
@@ -33,7 +34,8 @@ namespace Chang
             PopupManager popupManager,
             LocalizationService localizationService,
             LanguagesConfig languagesConfig,
-            MascotEditorController mascotEditorController)
+            MascotEditorController mascotEditorController,
+            DailyActivityService dailyActivityService)
         {
             _mainScreenBus = mainScreenBus;
             _view = view;
@@ -42,6 +44,7 @@ namespace Chang
             _localizationService = localizationService;
             _languagesConfig = languagesConfig;
             _mascotEditorController = mascotEditorController;
+            _dailyActivityService = dailyActivityService;
         }
 
         public void Dispose()
@@ -244,6 +247,8 @@ namespace Chang
             _view.SetGender(_profileService.ProfileData.Gender);
             _view.SetLanguage(_languagesConfig.GetDisplayName(_profileService.ProfileData.NativeLanguage));
             _view.SetMascot(_profileService.ProfileData.Mascot ?? new MascotLook());
+            _view.SetStreak(_dailyActivityService.GetCurrentStreak());
+            _view.SetDailyGoal(_dailyActivityService.GetTodayCompletedLessons(), _dailyActivityService.DailyGoalTarget);
         }
 
         public async UniTask SetAsync(CancellationToken ct)

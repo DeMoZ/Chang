@@ -22,6 +22,7 @@ namespace Chang.FSM
 
         [Inject] private readonly GameOverlayController _gameOverlayController;
         [Inject] private readonly ProfileService _profileService;
+        [Inject] private readonly DailyActivityService _dailyActivityService;
         [Inject] private readonly ScreenManager _screenManager;
         [Inject] private readonly IResourcesManager _assetManager;
         [Inject] private readonly WordPathHelper _wordPathHelper;
@@ -32,6 +33,7 @@ namespace Chang.FSM
         private PagesFSM _pagesFsm;
         private IPagesContentProvider _pagesContentProvider;
         private CancellationTokenSource _cts;
+        private bool _isLessonCompletionRecorded;
 
         /// <summary>
         /// Lesson questions answered correctly: the top bar progress. Demonstrations and the generated match words are not lesson questions
@@ -56,6 +58,7 @@ namespace Chang.FSM
             base.Enter();
 
             _cts = new CancellationTokenSource();
+            _isLessonCompletionRecorded = false;
             _pagesContentProvider =
                 new PagesContentProvider(_assetManager, _wordPathHelper, _popupManager);
             EnterAsync(_cts.Token).Forget();
@@ -259,53 +262,14 @@ namespace Chang.FSM
 
                 Debug.Log($"Sentence {sentence.SentenceKey} has word {sentenceWord.WordKey} with Gender modifier");
 
-                /*  phom chan ka krap
-                    Thai/Vocabulary/Gender/_Polite male_
-                    Thai/Vocabulary/Gender/_Polite female_
-                    Thai/Vocabulary/Gender/_Man I_
-                    Thai/Vocabulary/Gender/_Woman I_
-                 */
-                switch (_profileService.ProfileData.Gender)
+                if (SentenceGenderHelper.TryResolveWordKey(sentenceWord.WordKey, _profileService.ProfileData.Gender, out string resolvedKey))
                 {
-                    case GenderType.No:
-                    case GenderType.Female:
-                        switch (sentenceWord.WordKey)
-                        {
-                            case "Thai/Vocabulary/Gender/_Polite male_":
-                            case "Thai/Vocabulary/Gender/_Polite female_":
-                                sentenceWord.WordKey = "Thai/Vocabulary/Gender/_Polite female_";
-                                break;
-                            case "Thai/Vocabulary/Gender/_Man I_":
-                            case "Thai/Vocabulary/Gender/_Woman I_":
-                                sentenceWord.WordKey = "Thai/Vocabulary/Gender/_Woman I_";
-                                break;
-                            default:
-                                Debug.LogError(
-                                    $"Sentence {sentence.SentenceKey} has word {sentenceWord.WordKey} with Gender modifier");
-                                break;
-                        }
-
-                        break;
-                    case GenderType.Male:
-                        switch (sentenceWord.WordKey)
-                        {
-                            case "Thai/Vocabulary/Gender/_Polite male_":
-                            case "Thai/Vocabulary/Gender/_Polite female_":
-                                sentenceWord.WordKey = "Thai/Vocabulary/Gender/_Polite male_";
-                                break;
-                            case "Thai/Vocabulary/Gender/_Man I_":
-                            case "Thai/Vocabulary/Gender/_Woman I_":
-                                sentenceWord.WordKey = "Thai/Vocabulary/Gender/_Man I_";
-                                break;
-                            default:
-                                Debug.LogError(
-                                    $"Sentence {sentence.SentenceKey} has word {sentenceWord.WordKey} with Gender modifier");
-                                break;
-                        }
-
-                        break;
-                    default:
-                        throw new ArgumentOutOfRangeException();
+                    sentenceWord.WordKey = resolvedKey;
+                }
+                else
+                {
+                    Debug.LogError(
+                        $"Sentence {sentence.SentenceKey} has word {sentenceWord.WordKey} with Gender modifier");
                 }
             }
         }
@@ -521,6 +485,12 @@ namespace Chang.FSM
             // If the lesson has finished
             if (lesson.QuestionQueue.Count == 0)
             {
+                if (!_isLessonCompletionRecorded)
+                {
+                    _isLessonCompletionRecorded = true;
+                    await _dailyActivityService.RecordLessonCompletedAsync(ct);
+                }
+
                 _gameOverlayController.SetLessonProgress(1);
                 SwitchState(ChangTypes.Result);
                 return;

@@ -51,6 +51,18 @@ namespace Chang.Profile
         [field: SerializeField]
         public Languages LearnLanguage { get; set; } = Languages.Thai;
         public Languages NativeLanguage { get; set; } = Languages.English;
+
+        [JsonProperty]
+        [field: SerializeField]
+        public int StreakDays { get; set; }
+
+        [JsonProperty]
+        [field: SerializeField]
+        public int DailyGoalLessons { get; set; }
+
+        [JsonProperty]
+        [field: SerializeField]
+        public string LastLessonLocalDate { get; set; }
         
         [JsonConstructor]
         public ProfileData(bool isInitialized, DateTime utcTime, string unityCloudSavePlayerId)

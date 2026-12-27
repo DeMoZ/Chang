@@ -22,6 +22,7 @@ namespace Chang.Vocabulary
         private readonly RepetitionService _repetitionService;
         private readonly RepetitionLessonBuilder _repetitionLessonBuilder;
         private readonly SectionSortService _sectionSortService;
+        private readonly DailyActivityService _dailyActivityService;
 
         private Dictionary<string, Lesson> _lessons = new();
         private Dictionary<string, SectionBlock> _sectionBlocks = new();
@@ -36,7 +37,8 @@ namespace Chang.Vocabulary
             ProfileService profileService,
             RepetitionService repetitionService,
             RepetitionLessonBuilder repetitionLessonBuilder,
-            SectionSortService sectionSortService)
+            SectionSortService sectionSortService,
+            DailyActivityService dailyActivityService)
         {
             _gameBus = gameBus;
             _mainScreenBus = mainScreenBus;
@@ -45,6 +47,7 @@ namespace Chang.Vocabulary
             _repetitionService = repetitionService;
             _repetitionLessonBuilder = repetitionLessonBuilder;
             _sectionSortService = sectionSortService;
+            _dailyActivityService = dailyActivityService;
 
             _cts = new CancellationTokenSource();
         }
@@ -70,6 +73,7 @@ namespace Chang.Vocabulary
             _sectionBlocks.Clear();
             _lessons.Clear();
             _view.Clear();
+            _view.SetStreak(_dailyActivityService.GetCurrentStreak());
 
 
             for (int i = 0; i < _gameBus.VocabularyBook.Sections.Count; i++)

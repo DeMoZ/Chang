@@ -3,7 +3,7 @@
 ## Player data (`Scripts/Profile/`)
 
 - `PlayerProfile`:
-  - `ProfileData`: `Name`, `Gender`, `Mascot` (`MascotLook`: an option index per mascot part, see [ui-design-system.md](ui-design-system.md#mascot)), `LearnLanguage` (Thai by default), `NativeLanguage`, `UnityCloudSavePlayerId`, `UtcTime`;
+  - `ProfileData`: `Name`, `Gender`, `Mascot` (`MascotLook`: an option index per mascot part, see [ui-design-system.md](ui-design-system.md#mascot)), `LearnLanguage` (Thai by default), `NativeLanguage`, `StreakDays`, `DailyGoalLessons`, `LastLessonLocalDate` (local ISO date `yyyy-MM-dd`), `UnityCloudSavePlayerId`, `UtcTime`;
   - per language, `ProgressData<VocabularyQuestLog>` and `ProgressData<SentenceQuestLog>`, with a log per word or sentence key (see [learning-logic.md](learning-logic.md#mark)).
 
 ## Storage (`Scripts/Services/SaveLoad/`)
@@ -97,7 +97,7 @@ Merge rules (`PlayerDataMerge`), the account data is the base and is never repla
 - a key both have: the account log stays; the guest mark, success sequence and time are taken only when the guest answered
   later and its mark is not lower; the answers of both are merged by time and cut to `LOG_LIMIT`;
 - profile: the account values stay, an empty name, `GenderType.No` and the default mascot are filled from the guest;
-  the languages are the account ones;
+  the languages are the account ones; daily activity (`StreakDays`, `DailyGoalLessons`, `LastLessonLocalDate`): an empty side adopts the other side, same-day `DailyGoalLessons` are summed with the max `StreakDays`, consecutive days preserve a continuous streak (`max(newer.StreakDays, older.StreakDays + 1)`), and a gap keeps the newer date's values;
 - the merged data is saved to the cloud (`UnityCloudDataProvider.SaveAllAsync`, which throws on errors, unlike the other saves),
   the guest's local data is deleted, and the load takes the merged data from the cloud.
 
