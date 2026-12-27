@@ -116,16 +116,33 @@ namespace Chang.FSM
         private async UniTask PreloadContentAsync(Action<float, float> progress, CancellationToken ct)
         {
             IEnumerable<IQuestion> wQuests = Bus.Lesson.Questions.Where(q => IsWordQuest(q.Type));
-            IEnumerable<IQuestion> sQuests = Bus.Lesson.Questions.Where(q => IsSentenceQuest(q.Type));
+            List<IQuestion> sQuests = Bus.Lesson.Questions.Where(q => IsSentenceQuest(q.Type)).ToList();
 
             HashSet<string> wWKeys = Enumerable.ToHashSet(wQuests.Select(q => q.GetWordsKeys)
                 .SelectMany(hashSet => hashSet));
 
-            if (sQuests.Any())
+            if (sQuests.Count > 0)
             {
+                var initializedSentences = new List<SentenceSelectWords>();
                 foreach (IQuestion sQuest in sQuests)
                 {
                     InitSentenceQuest(sQuest);
+                    if (sQuest is SentenceSelectWords sSelectWords)
+                    {
+                        initializedSentences.Add(sSelectWords);
+                    }
+                }
+
+                foreach (SentenceSelectWords sSelectWords in initializedSentences)
+                {
+                    List<string> sameSectionKeys = GetSameSectionSentenceKeys(sSelectWords.Sentence);
+                    sSelectWords.TranslationOptions = SentenceTranslationHelper.BuildTranslationOptions(
+                        sSelectWords,
+                        initializedSentences,
+                        sameSectionKeys,
+                        Bus.Sentences,
+                        Bus.Words,
+                        GetSectionWordKeys);
                 }
             }
 
@@ -205,6 +222,38 @@ namespace Chang.FSM
             string section = ElementsPaths.VocabularySectionKey(_profileService.ProfileData.LearnLanguage, word.Section);
             List<Lesson> sectionLessons = Bus.VocabularySections[section].Lessons;
             return Enumerable.ToHashSet(sectionLessons.SelectMany(lesson => lesson.Keys)).ToList();
+        }
+
+        private List<string> GetSameSectionSentenceKeys(Sentence sentence)
+        {
+            if (Bus.SentencesSections == null || sentence == null)
+            {
+                return new List<string>();
+            }
+
+            SentencesSection section = null;
+            string lessonSection = Bus.Lesson?.Section;
+
+            if (!string.IsNullOrEmpty(lessonSection))
+            {
+                section = Bus.SentencesSections.Values.FirstOrDefault(s =>
+                    s.Section == lessonSection &&
+                    s.SectionLessons != null &&
+                    s.SectionLessons.Any(l => l.Keys != null && l.Keys.Contains(sentence.SentenceKey)));
+            }
+
+            section ??= Bus.SentencesSections.Values.FirstOrDefault(s =>
+                s.SectionLessons != null &&
+                s.SectionLessons.Any(l => l.Keys != null && l.Keys.Contains(sentence.SentenceKey)));
+
+            section ??= Bus.SentencesSections.Values.FirstOrDefault(s => s.Section == sentence.Section);
+
+            if (section?.SectionLessons == null)
+            {
+                return new List<string>();
+            }
+
+            return section.SectionLessons.SelectMany(lesson => lesson.Keys).Distinct().ToList();
         }
 
         private Sentence InitSentence(Sentence sentence)
@@ -445,10 +494,15 @@ namespace Chang.FSM
 
             UpdateLessonProgress(isCorrect);
 
+            string infoText = _pagesBus.Lesson.CurrentQuestion is SentenceSelectWords currentSentence
+                              && !string.IsNullOrEmpty(currentSentence.Translation)
+                ? $"{_pagesBus.QuestionResult.Presentation}\n{currentSentence.Translation}"
+                : _pagesBus.QuestionResult.Presentation;
+
             ContinueButtonInfo info = new()
             {
                 IsCorrect = isCorrect,
-                InfoText = _pagesBus.QuestionResult.Presentation
+                InfoText = infoText
             };
 
             AddSentenceToLessonLog(stateResult);
@@ -485,9 +539,13 @@ namespace Chang.FSM
         /// </summary>
         private void AddSentenceToLessonLog(IQuestionResult result)
         {
-            Sentence sentence = Bus.Sentences[result.Key];
+            string translation = _pagesBus.Lesson.CurrentQuestion is SentenceSelectWords currentSentence
+                                 && currentSentence.Key == result.Key
+                                 && !string.IsNullOrEmpty(currentSentence.Translation)
+                ? currentSentence.Translation
+                : Bus.Sentences[result.Key].GetTranslation(Bus.Words);
             int mark = (int)_profileService.GetSentencesMark(result.Key);
-            _pagesBus.LessonLog.Add(new ResultItem(result.Key, true, result.Presentation, sentence.GetTranslation(Bus.Words), mark, result.IsCorrect));
+            _pagesBus.LessonLog.Add(new ResultItem(result.Key, true, result.Presentation, translation, mark, result.IsCorrect));
         }
 
         private void OnContinue()

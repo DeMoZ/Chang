@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Chang.Core;
 using TriInspector;
 using TMPro;
 using UnityEngine;
@@ -11,17 +12,26 @@ namespace Chang.UI
     {
         [SerializeField] private Image _questionImage;
         [SerializeField] private TMP_Text _translation;
+        [SerializeField] private GameObject _thaiPromptRoot;
+        [SerializeField] private TMP_Text _thaiPromptText;
+        [SerializeField] private TMP_Text _thaiPromptPhonetics;
         [SerializeField] private Transform _displaySequenceContent;
+        [SerializeField] private GameObject _tapWordsLabel;
         [SerializeField] private Transform _mixSequenceContent;
+        [SerializeField] private Transform _translationOptionsContent;
         [SerializeField] private CToggle _displayWordPrefab;
         [SerializeField] private CToggle _mixWordPrefab;
+        [SerializeField] private CToggle _translationOptionPrefab;
         [SerializeField] private ToggleGroup _displayTogglesGroup;
         [SerializeField] private ToggleGroup _mixTogglesGroup;
+        [SerializeField] private ToggleGroup _translationOptionsGroup;
         [SerializeField] private PlayStopButton _playStopBtn;
 
         [ShowInInspector, ReadOnly] public override ChangTypes ScreenType { get; } = ChangTypes.SentenceSelectWords;
 
+        private bool _isQuestInTranslation;
         private Action<int, int> OnToggleValueChanged;
+        private Action<int, bool> _onTranslationOptionChanged;
         private Action _onClickPlaySound;
 
         public void Init(bool isQuestInTranslation,
@@ -32,15 +42,108 @@ namespace Chang.UI
             Action<int, int> onToggleValueChanged,
             Action onClickPlaySound)
         {
+            _isQuestInTranslation = true;
             Clear(_displaySequenceContent);
             Clear(_mixSequenceContent);
+            Clear(_translationOptionsContent);
+
+            SetModeActive(true);
+
             _translation.SetText(translation);
             _questionImage.sprite = sprite;
             OnToggleValueChanged = onToggleValueChanged;
+            _onTranslationOptionChanged = null;
             _onClickPlaySound = onClickPlaySound;
             UpdateDisplaySequence(displaySequence);
             UpdateMixSequence(mixWords);
 
+            BindPlayButton();
+        }
+
+        public void InitTranslationMode(
+            string thaiSentence,
+            string phonetics,
+            bool showPhonetics,
+            List<SentenceTranslationOption> options,
+            Sprite sprite,
+            Action<int, bool> onOptionChanged,
+            Action onClickPlaySound)
+        {
+            _isQuestInTranslation = false;
+            Clear(_displaySequenceContent);
+            Clear(_mixSequenceContent);
+            Clear(_translationOptionsContent);
+
+            SetModeActive(false);
+
+            if (_thaiPromptText != null)
+            {
+                _thaiPromptText.SetText(thaiSentence ?? string.Empty);
+            }
+
+            if (_thaiPromptPhonetics != null)
+            {
+                _thaiPromptPhonetics.SetText(phonetics ?? string.Empty);
+                _thaiPromptPhonetics.gameObject.SetActive(showPhonetics);
+            }
+
+            _questionImage.sprite = sprite;
+            OnToggleValueChanged = null;
+            _onTranslationOptionChanged = onOptionChanged;
+            _onClickPlaySound = onClickPlaySound;
+
+            if (options != null && _translationOptionPrefab != null && _translationOptionsContent != null)
+            {
+                for (int i = 0; i < options.Count; i++)
+                {
+                    CToggle optionToggle = Instantiate(_translationOptionPrefab, _translationOptionsContent);
+                    int index = i;
+                    optionToggle.Set(options[i].Text, null, _translationOptionsGroup,
+                        isOn => _onTranslationOptionChanged?.Invoke(index, isOn));
+                    optionToggle.EnablePhonetics(false);
+                    optionToggle.SetInteractable(true);
+                    optionToggle.SetActive(true);
+                }
+            }
+
+            BindPlayButton();
+        }
+
+        private void SetModeActive(bool isBuildMode)
+        {
+            if (_translation != null)
+            {
+                _translation.gameObject.SetActive(isBuildMode);
+            }
+
+            if (_thaiPromptRoot != null)
+            {
+                _thaiPromptRoot.SetActive(!isBuildMode);
+            }
+
+            if (_displaySequenceContent != null)
+            {
+                _displaySequenceContent.gameObject.SetActive(isBuildMode);
+            }
+
+            if (_tapWordsLabel != null)
+            {
+                _tapWordsLabel.SetActive(isBuildMode);
+            }
+
+            if (_mixSequenceContent != null)
+            {
+                _mixSequenceContent.gameObject.SetActive(isBuildMode);
+            }
+
+            if (_translationOptionsContent != null)
+            {
+                _translationOptionsContent.gameObject.SetActive(!isBuildMode);
+            }
+        }
+
+        private void BindPlayButton()
+        {
             SetSoundPlaying(false);
             if (_playStopBtn != null)
             {
@@ -68,19 +171,37 @@ namespace Chang.UI
             {
                 _playStopBtn.OnClick -= OnClickPlaySound;
             }
+
+            Clear(_displaySequenceContent);
+            Clear(_mixSequenceContent);
+            Clear(_translationOptionsContent);
         }
 
         private void Clear(Transform parent)
         {
+            if (parent == null)
+            {
+                return;
+            }
+
             foreach (Transform child in parent)
             {
+                child.gameObject.SetActive(false);
                 Destroy(child.gameObject);
             }
         }
 
         public void ShowHint()
         {
-            throw new NotImplementedException();
+            if (_isQuestInTranslation)
+            {
+                return;
+            }
+
+            if (_thaiPromptPhonetics != null)
+            {
+                _thaiPromptPhonetics.gameObject.SetActive(true);
+            }
         }
 
         public void UpdateDisplaySequence(List<SequencePhraseData> sequence)

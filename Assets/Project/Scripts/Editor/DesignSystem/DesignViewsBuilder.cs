@@ -99,6 +99,7 @@ namespace Chang.Editor.DesignSystem
         private class Items
         {
             public CToggle Option;
+            public CToggle SentenceOption;
             public CToggle Match;
             public CToggle Chip;
             public CToggle ChipFixed;
@@ -117,6 +118,9 @@ namespace Chang.Editor.DesignSystem
                 Option = BuildToggle("OptionToggle", "OptionCard", "Correct", true,
                     new[] { "Default", "Selected", "Correct", "Wrong" }, "Default", "Selected", "Correct", "Wrong", "Default",
                     word: "Thai", phonetics: "Phonetics"),
+                SentenceOption = BuildToggle("SentenceOptionToggle", "OptionCard", "Correct", false,
+                    new[] { "Default", "Selected", "Correct", "Wrong" }, "Default", "Selected", "Correct", "Wrong", "Default",
+                    word: "Thai", phonetics: "Phonetics", wrapFullWidthText: true),
                 Match = BuildToggle("MatchToggle", "MatchTile", "Default", false,
                     new[] { "Default", "Selected", "Matched", "Wrong" }, "Default", "Selected", "Matched", "Wrong", "Matched",
                     word: "Text", phonetics: "Phonetics"),
@@ -137,7 +141,8 @@ namespace Chang.Editor.DesignSystem
 
         /// <summary>A CToggle on a component whose variants are the toggle states.</summary>
         private static CToggle BuildToggle(string name, string group, string baseVariant, bool fixedWidth, string[] variants,
-            string normal, string selected, string correct, string wrong, string inactive, string word, string phonetics)
+            string normal, string selected, string correct, string wrong, string inactive, string word, string phonetics,
+            bool wrapFullWidthText = false)
         {
             var size = DesignSize(Component($"{group}/{baseVariant}"));
             var width = fixedWidth ? size.x : -1f;
@@ -181,6 +186,24 @@ namespace Chang.Editor.DesignSystem
                     {
                         noShrink.enabled = false;
                     }
+                }
+                else if (wrapFullWidthText)
+                {
+                    wordText.enableAutoSizing = true;
+                    wordText.fontSizeMax = 26f;
+                    wordText.fontSizeMin = 18f;
+                    wordText.textWrappingMode = TextWrappingModes.Normal;
+                    wordText.alignment = TextAlignmentOptions.Center;
+                    var wordLayout = GetOrAdd<LayoutElement>(wordText.gameObject);
+                    wordLayout.minWidth = -1f;
+                    wordLayout.preferredWidth = -1f;
+                    wordLayout.flexibleWidth = 1f;
+                    var noShrink = wordText.GetComponent<LayoutNoShrink>();
+                    if (noShrink != null)
+                    {
+                        noShrink.enabled = false;
+                    }
+                    PenpotUiBuilder.EnsureFontFeatures(wordText);
                 }
 
                 var cToggle = GetOrAdd<CToggle>(root);

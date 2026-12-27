@@ -15,9 +15,7 @@ See [build-and-deploy.md](build-and-deploy.md#environments).
 
 ## Likely bugs
 
-- **Hint on the sentence page.** `PagesState` enables the Hint button on every page, but `SentenceSelectWordView.ShowHint()` throws `NotImplementedException`.
 - **`ScreenManager`** hides the page controllers at startup but does not register `SentenceSelectWordController`.
-- **`SentenceSelectWordState`**: the question direction is hard-coded (`isQuestInTranslation = false // todo`).
 
 ## Dead or unfinished code
 

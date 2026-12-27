@@ -56,6 +56,7 @@ namespace Chang.FSM
             base.Enter();
 
             Bus.OnHintUsed.Subscribe(OnHint);
+            _gameOverlayController.EnableHintButton(true);
             _cts = new CancellationTokenSource();
             StateBodyAsync(_cts.Token).Forget();
         }

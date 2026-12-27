@@ -537,6 +537,9 @@ namespace Chang.Editor.DesignSystem
             BuildPage("Lesson - Build sentence", "SentenceSelectWordView", (root, content) =>
             {
                 var card = Q(content, "Card");
+                var cardLe = GetOrAdd<LayoutElement>(card);
+                cardLe.minHeight = 120f;
+                cardLe.preferredHeight = -1f;
                 var sentence = Q(content, "Sentence");
                 var pool = Q(content, "Pool");
                 HideAll(sentence.Cast<Transform>());
@@ -547,19 +550,88 @@ namespace Chang.Editor.DesignSystem
                 poolGroup.allowSwitchOff = true;
 
                 var translation = card.Cast<Transform>().First(t => t.GetComponent<TMP_Text>() != null);
+                var translationTmp = translation.GetComponent<TMP_Text>();
                 Localize(Q(content, "Translate the sentence"), "Lesson.TranslateSentence");
-                Localize(Q(content, "Tap the words"), "Lesson.TapWords");
+                var tapWordsLabel = Q(content, "Tap the words");
+                Localize(tapWordsLabel, "Lesson.TapWords");
+
+                var thaiPrompt = Child(card, "ThaiPrompt", translation.GetSiblingIndex() + 1);
+                var thaiPromptLayout = GetOrAdd<VerticalLayoutGroup>(thaiPrompt);
+                thaiPromptLayout.childControlWidth = true;
+                thaiPromptLayout.childControlHeight = true;
+                thaiPromptLayout.childForceExpandWidth = true;
+                thaiPromptLayout.childForceExpandHeight = false;
+                thaiPromptLayout.spacing = 4f;
+                var thaiPromptLe = GetOrAdd<LayoutElement>(thaiPrompt);
+                thaiPromptLe.minWidth = 0f;
+                thaiPromptLe.preferredWidth = 0f;
+                thaiPromptLe.flexibleWidth = 1f;
+
+                var thaiTextRt = Child(thaiPrompt, "ThaiText", 0);
+                var thaiText = GetOrAdd<TextMeshProUGUI>(thaiTextRt);
+                var thaiFont = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+                    "Assets/Project/Fonts/Resources/Fonts & Materials/NotoSansThaiLooped-SemiBold SDF.asset");
+                if (thaiFont != null)
+                {
+                    thaiText.font = thaiFont;
+                }
+                thaiText.fontSize = 28f;
+                thaiText.enableAutoSizing = true;
+                thaiText.fontSizeMax = 28f;
+                thaiText.fontSizeMin = 18f;
+                thaiText.textWrappingMode = TextWrappingModes.Normal;
+                thaiText.alignment = TextAlignmentOptions.Left;
+                thaiText.color = translationTmp.color;
+                thaiText.raycastTarget = false;
+                PenpotUiBuilder.EnsureFontFeatures(thaiText);
+
+                var phoneticsTextRt = Child(thaiPrompt, "PhoneticsText", 1);
+                var phoneticsText = GetOrAdd<TextMeshProUGUI>(phoneticsTextRt);
+                var promptFont = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+                    "Assets/Project/Fonts/Resources/Fonts & Materials/Prompt-Regular SDF.asset");
+                if (promptFont != null)
+                {
+                    phoneticsText.font = promptFont;
+                }
+                phoneticsText.fontSize = 20f;
+                phoneticsText.textWrappingMode = TextWrappingModes.Normal;
+                phoneticsText.alignment = TextAlignmentOptions.Left;
+                phoneticsText.color = PenpotDocument.ParseColor("#666b85");
+                phoneticsText.raycastTarget = false;
+                PenpotUiBuilder.EnsureFontFeatures(phoneticsText);
+
+                thaiPrompt.gameObject.SetActive(false);
+
+                var translationOptions = Child(content, "TranslationOptions");
+                var translationOptionsLayout = GetOrAdd<VerticalLayoutGroup>(translationOptions);
+                translationOptionsLayout.childControlWidth = true;
+                translationOptionsLayout.childForceExpandWidth = true;
+                translationOptionsLayout.childControlHeight = true;
+                translationOptionsLayout.childForceExpandHeight = false;
+                translationOptionsLayout.spacing = 12f;
+                var translationOptionsLe = GetOrAdd<LayoutElement>(translationOptions);
+                translationOptionsLe.flexibleWidth = 1f;
+                var translationOptionsGroup = GetOrAdd<ToggleGroup>(translationOptions);
+                translationOptionsGroup.allowSwitchOff = true;
+                translationOptions.gameObject.SetActive(false);
 
                 var view = GetOrAdd<SentenceSelectWordView>(root);
                 Set(view,
                     ("_questionImage", ContentImage(Q(card, "Pic"), "Illustration")),
-                    ("_translation", translation.GetComponent<TMP_Text>()),
+                    ("_translation", translationTmp),
+                    ("_thaiPromptRoot", thaiPrompt.gameObject),
+                    ("_thaiPromptText", thaiText),
+                    ("_thaiPromptPhonetics", phoneticsText),
                     ("_displaySequenceContent", sentence),
+                    ("_tapWordsLabel", tapWordsLabel.gameObject),
                     ("_mixSequenceContent", pool),
+                    ("_translationOptionsContent", translationOptions),
                     ("_displayWordPrefab", items.ChipFixed),
                     ("_mixWordPrefab", items.Chip),
+                    ("_translationOptionPrefab", items.SentenceOption),
                     ("_displayTogglesGroup", sentenceGroup),
                     ("_mixTogglesGroup", poolGroup),
+                    ("_translationOptionsGroup", translationOptionsGroup),
                     ("_playStopBtn", PlayStop(Q(card, "Chang DS / IconButton / Sound"))));
             });
 

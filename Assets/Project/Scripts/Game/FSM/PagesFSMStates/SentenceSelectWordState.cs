@@ -58,6 +58,10 @@ namespace Chang.FSM
         private SentenceSelectWordStateResult _stateResult;
         private QuestSentenceSelectWordData _questionData;
         private SentenceSelectWords _sentenceQuestion;
+        private bool _isQuestInTranslation;
+        private string _thaiSentence;
+        private List<SentenceTranslationOption> _translationOptions;
+        private int _selectedOptionIndex = -1;
 
         public override ChangTypes Type => ChangTypes.SentenceSelectWords;
 
@@ -91,6 +95,10 @@ namespace Chang.FSM
             _pagesContentProvider.ClearCache();
             _stateController.Clear();
             _stateResult = null;
+            _translationOptions = null;
+            _thaiSentence = null;
+            _selectedOptionIndex = -1;
+            _isQuestInTranslation = false;
         }
 
         private async UniTask StateBodyAsync(CancellationToken ct)
@@ -105,28 +113,55 @@ namespace Chang.FSM
             }
 
             _questionData = GetQuestionData(_sentenceQuestion);
-            bool isQuestInTranslation = false; // todo chang
-            
-            string translation = _sentenceQuestion.Translation;
+            int sentenceMark = (int)_profileService.GetSentencesMark(_sentenceQuestion.Key);
+            _isQuestInTranslation = WordHelper.GetQuestInTranslation(sentenceMark);
 
             Sprite sprite = _pagesContentProvider.GetCachedSprite(_sentenceQuestion.Sentence.ImageKey);
-            
-            _stateController.Init(
-                isQuestInTranslation,
-                _questionData.DisplaySequence,
-                _questionData.MixWords,
-                translation,
-                sprite,
-                OnToggleValueChanged,
-                () =>
-                {
-                    OnClickPlaySound(!isQuestInTranslation);
-                });
+            _gameOverlayController.EnableCheckButton(false);
+
+            if (_isQuestInTranslation)
+            {
+                _gameOverlayController.EnableHintButton(false);
+                _stateController.Init(
+                    true,
+                    _questionData.DisplaySequence,
+                    _questionData.MixWords,
+                    _sentenceQuestion.Translation,
+                    sprite,
+                    OnToggleValueChanged,
+                    () =>
+                    {
+                        OnClickPlaySound(true);
+                    });
+            }
+            else
+            {
+                _gameOverlayController.EnableHintButton(true);
+                List<Word> compareWords = _questionData.CompareSequence.Select(p => p.Word).ToList();
+                _thaiSentence = SentenceTranslationHelper.FormatThaiSentence(compareWords);
+                string phonetics = SentenceTranslationHelper.FormatPhonetics(compareWords);
+                bool showPhonetics = WordHelper.GetShowPhonetics(sentenceMark);
+                _translationOptions = new List<SentenceTranslationOption>(_sentenceQuestion.TranslationOptions);
+                _translationOptions.Shuffle();
+                _selectedOptionIndex = -1;
+
+                _stateController.InitTranslationMode(
+                    _thaiSentence,
+                    phonetics,
+                    showPhonetics,
+                    _translationOptions,
+                    sprite,
+                    OnTranslationOptionChanged,
+                    () =>
+                    {
+                        OnClickPlaySound(true);
+                    });
+            }
 
             _stateController.SetViewActive(true);
 
-            PreloadWordSounds(!isQuestInTranslation);
-            OnClickPlaySound(!isQuestInTranslation);
+            PreloadWordSounds(true);
+            OnClickPlaySound(true);
             
             await UniTask.Yield(ct);
         }
@@ -308,7 +343,41 @@ namespace Chang.FSM
 
         private void OnHint(bool isHintUsed)
         {
+            if (_isQuestInTranslation)
+            {
+                return;
+            }
+
             _stateController.ShowHint();
+
+            if (_translationOptions != null && _selectedOptionIndex >= 0 && _selectedOptionIndex < _translationOptions.Count)
+            {
+                Bus.QuestionResult = SentenceTranslationHelper.CreateTranslationResult(
+                    _sentenceQuestion.Key,
+                    _thaiSentence,
+                    _translationOptions[_selectedOptionIndex].IsCorrect,
+                    true);
+            }
+        }
+
+        private void OnTranslationOptionChanged(int index, bool isOn)
+        {
+            if (isOn)
+            {
+                _selectedOptionIndex = index;
+                _gameOverlayController.EnableCheckButton(true);
+                Bus.QuestionResult = SentenceTranslationHelper.CreateTranslationResult(
+                    _sentenceQuestion.Key,
+                    _thaiSentence,
+                    _translationOptions[index].IsCorrect,
+                    Bus.OnHintUsed.Value);
+            }
+            else if (_selectedOptionIndex == index)
+            {
+                _selectedOptionIndex = -1;
+                _gameOverlayController.EnableCheckButton(false);
+                Bus.QuestionResult = null;
+            }
         }
 
         private void OnToggleValueChanged(int displayIndex, int mixIndex)

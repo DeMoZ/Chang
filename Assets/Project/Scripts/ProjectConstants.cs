@@ -16,6 +16,9 @@ public static class ProjectConstants
     // so the mix words amount is not less than the mark
     public const int SENTENCE_MIX_WORDS_FILL_MIN_MARK = 5;
 
+    public const int SENTENCE_TRANSLATION_OPTIONS_AMOUNT = 4;
+    public const int SENTENCE_TRANSLATION_MAX_REPLACEABLE_DISTRACTORS = 2;
+
     #endregion
 
     #region Log

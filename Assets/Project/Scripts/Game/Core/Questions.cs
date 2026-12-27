@@ -3,6 +3,18 @@ using System.Linq;
 
 namespace Chang.Core
 {
+    public readonly struct SentenceTranslationOption
+    {
+        public string Text { get; }
+        public bool IsCorrect { get; }
+
+        public SentenceTranslationOption(string text, bool isCorrect)
+        {
+            Text = text;
+            IsCorrect = isCorrect;
+        }
+    }
+
     public interface IQuestion
     {
         ChangTypes Type { get; }
@@ -53,6 +65,7 @@ namespace Chang.Core
         public List<string> CompareWordsKeys { get; set; }
         public List<string> DisplayWordsKeys { get; set; }
         public List<string> MixWordsKeys { get; set; }
+        public List<SentenceTranslationOption> TranslationOptions { get; set; } = new();
 
         // sentence words the player has to pick from the mix (compare words under the display placeholders),
         // extra mix words are not included

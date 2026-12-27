@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Chang.Core;
 using Chang.UI;
 using UnityEngine;
 using Zenject;
@@ -30,6 +31,17 @@ namespace Chang
             Action onClickPlaySound)
         {
             _view.Init(isQuestInTranslation, displaySequence, mixWords, translation, sprite, onToggleValueChanged, onClickPlaySound);
+        }
+
+        public void InitTranslationMode(string thaiSentence,
+            string phonetics,
+            bool showPhonetics,
+            List<SentenceTranslationOption> options,
+            Sprite sprite,
+            Action<int, bool> onOptionChanged,
+            Action onClickPlaySound)
+        {
+            _view.InitTranslationMode(thaiSentence, phonetics, showPhonetics, options, sprite, onOptionChanged, onClickPlaySound);
         }
 
         public void SetViewActive(bool active)

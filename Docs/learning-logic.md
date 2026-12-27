@@ -22,7 +22,8 @@ Besides the mark, a log stores `SuccessSequence` (correct answers in a row, rese
 | Demonstration | +1 (always counts as correct) | — |
 | SelectWord | +1, or 0 if a hint was used | −3; the question goes back to the end of the queue |
 | MatchWords | 0 (matching never raises a mark) | −3 to both words of the wrong pair |
-| SentenceSelectWord | +1 to the sentence mark; word marks don't change | −3 to the sentence mark; −3 to every misplaced word and to the word that should have been there; the question goes back to the queue |
+| SentenceSelectWord (Thai → Native) | +1 to the sentence mark, or 0 if a hint was used; word marks don't change | −3 to the sentence mark; word marks don't change; the question goes back to the queue |
+| SentenceSelectWord (Native → Thai) | +1 to the sentence mark; word marks don't change | −3 to the sentence mark; −3 to every misplaced word and to the word that should have been there; the question goes back to the queue |
 
 Code: `PagesState.OnCheck*Async` → `ProfileService.AddVocabularyLog` / `AddSentenceLog`.
 
@@ -43,10 +44,33 @@ Code: `Scripts/Game/WordHelper.cs`.
 
 ## Sentences
 
+Sentence direction mirrors `WordHelper.GetQuestInTranslation(sentenceMark)` (`Scripts/Game/FSM/PagesFSMStates/SentenceSelectWordState.cs`):
+
+| Sentence mark | Mode | Prompt | Interaction |
+|---|---|---|---|
+| 0–2 | Thai → Native | Thai sentence + phonetics (`mark < 7`) + Thai word-by-word audio | Choose 1 of up to 4 full-sentence native translations (`SentenceOptionToggle`) |
+| 3–4 | Native → Thai | Native sentence translation + Thai word-by-word audio | Tap Thai word chips to fill hidden sentence slots (existing builder) |
+| 5–10 | Random | Either mode on each showing | Re-evaluated on retry with the updated mark |
+
+### Thai → Native translation mode
+
+- Options are built in `PagesState.PreloadContentAsync` via `SentenceTranslationHelper.BuildTranslationOptions` (`Scripts/Game/SentenceTranslationHelper.cs`) and shuffled on each showing:
+  1. Up to 2 same-template `Replaceable` variants from the replaceable word's vocabulary section.
+  2. Other sentences in the current lesson.
+  3. Other sentences in the same sentence section.
+  4. Remaining sentences in the catalog.
+- Distractor sentences containing `Replaceable` words are resolved on a cloned `Sentence` so no literal `{0}` placeholder leaks into options. All candidates are deduplicated by final localized text (`StringComparer.Ordinal`).
+- Phonetics are gated by `WordHelper.GetShowPhonetics(sentenceMark)` (`mark < 7`). Pressing **Hint** reveals hidden phonetics and sets `IsHintUsed = true` (blocking mark increment, even if an option was already selected).
+- Scoring updates only the sentence mark (`+1` without hint, `0` with hint, `−3` and re-enqueue on wrong); individual vocabulary word marks are not penalized.
+- `DisplayWordsKeys` and `MixWordsKeys` are still populated for every sentence so end-of-lesson `MatchWords` generation works even when all sentences play in translation mode.
+
+### Native → Thai word-building mode
+
 A sentence is made of `SentenceWord` items. Each word has a `DisplayIndex` and `Modifier` flags.
 
 - Words with `DisplayIndex <= sentence mark` are hidden and moved into the word mix. The higher the mark, the more words the player has to place.
 - From mark 5 (`SENTENCE_MIX_WORDS_FILL_MIN_MARK`), the mix is padded with distractor words from the same section until it holds at least `mark` words.
+- **Hint** is disabled in this mode and `SentenceSelectWordView.ShowHint()` is a safe no-op.
 - `Modifier` flags (`Game/Core/Sentence.cs`):
   - `Replaceable` (R): on each showing the word is swapped for a random word from the same vocabulary section. In the translation such a word is shown in **square brackets**, e.g. "I want to buy [rice]", because its grammatical form may not fit the sentence.
   - `Gender` (G): polite particles and pronouns are chosen by the gender in the profile.
