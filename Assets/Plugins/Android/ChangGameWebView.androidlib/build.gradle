@@ -2,7 +2,9 @@ apply plugin: 'com.android.library'
 
 android {
     namespace "com.roman.kolychev.chang.gamewebview"
-    compileSdk 35
+    def unityLib = project(':unityLibrary').extensions.getByName('android')
+    compileSdk = unityLib.compileSdk
+    buildToolsVersion = unityLib.buildToolsVersion
 
     defaultConfig {
         minSdk 25
