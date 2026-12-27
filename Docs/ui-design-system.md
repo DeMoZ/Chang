@@ -152,6 +152,7 @@ Penpot draws element states as component variants. `DesignStates` switches an el
 
 Groups without variants (Repeat mode segments, politeness options, mascot editor tabs and tiles) use `DesignSelection`: it takes the look of the item drawn as selected and of an item drawn as normal and paints the selection.
 Helper layers (`#bg`, `#stroke`…) are matched by name and content layers by order, and a layer the look doesn't have is hidden — so the selected tab loses its outline and only the selected tile shows the check mark.
+`DesignSelection` and `DesignStates` ignore runtime-generated `TMP_SubMeshUI` children so fallback glyphs (for example `·` in Thai text or Cyrillic in `Prompt` labels) remain visible across repaints.
 
 ### Mascot
 
@@ -180,7 +181,7 @@ The design shows these, the game has no data or logic for them yet (step 3). The
 
 ## Tests
 
-EditMode tests live in `Assets/Project/Tests/EditMode` (`Chang.Tests.EditMode`). The game code has no asmdef, so the tests read the generated view prefabs through `SerializedObject`. Run them with `unity test <project> --mode EditMode` or in Window → General → Test Runner. `LoginViewPrefabTests` checks the account-view buttons after a rebuild. `DynamicFontAssetTests` checks that the dynamic font assets are committed fully cleared and that the removed `PromptLightThai` font is not referenced (see [Fonts](#fonts)). `LanguageFontCoverageTests` checks that every enabled language name and every enabled localization CSV column is covered by the configured TMP font and global fallback chain, and that no global fallback font contains Cyrillic.
+EditMode tests live in `Assets/Project/Tests/EditMode` (`Chang.Tests.EditMode`). The game code has no asmdef, so the tests read the generated view prefabs through `SerializedObject`. Run them with `unity test <project> --mode EditMode` or in Window → General → Test Runner. `LoginViewPrefabTests` checks the account-view buttons after a rebuild. `DynamicFontAssetTests` checks that the dynamic font assets are committed fully cleared and that the removed `PromptLightThai` font is not referenced (see [Fonts](#fonts)). `DesignSystemSubMeshTests` checks that `DesignSelection` and `DesignStates` keep runtime `TMP_SubMeshUI` fallback children active across repaints. `TmpFontFeaturesTests` checks that `TMP Settings.asset` and all TMP text components in prefabs and scenes enable `kern`, `mark`, and `mkmk` with no unintended `m_ActiveFontFeatures` overrides, and that `PenpotUiBuilder.EnsureFontFeatures` preserves them (see [Active font features](#active-font-features)). `LanguageFontCoverageTests` checks that every enabled language name and every enabled localization CSV column is covered by the configured TMP font and global fallback chain, and that no global fallback font contains Cyrillic.
 
 ## Fonts
 
@@ -196,6 +197,10 @@ The TMP font assets in `Assets/Project/Fonts/Resources/Fonts & Materials` and TM
 - None of the project fonts has Cyrillic. Russian text falls back to TMP's default font `LiberationSans SDF` and its dynamic `LiberationSans SDF - Fallback`.
 - A new dynamic font asset needs **Clear Dynamic Data On Build** on; commit it after opening and quitting the Editor once.
 - The old `PromptLightThai SDF` (Prompt Light, `Assets/Project/Fonts/Prompt/Thai/`) was removed in #155. The older prefabs in `Assets/Project/Prefabs/` that used it now use `Prompt-Regular SDF` with its own material; the design system has no Light weight.
+
+### Active font features
+
+`Assets/TextMesh Pro/Resources/TMP Settings.asset` and all serialized TextMesh Pro text components enable `kern`, `mark`, and `mkmk` (`m_ActiveFontFeatures: 6e72656b6b72616d6b6d6b6d`, with `liga` kept off) so Thai tone marks lift above upper vowels instead of overlapping them. `PenpotUiBuilder.EnsureFontFeatures` and `DesignViewsBuilder` preserve these features on regeneration without adding spurious prefab overrides, including on texts under inactive parents such as `StatusBar`.
 
 ### Fallback fonts (CJK and Lao)
 
