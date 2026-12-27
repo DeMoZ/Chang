@@ -121,7 +121,7 @@ Unity Player Accounts is not used: it does not work on WebGL.
 | Platform | How the ID token is taken |
 |---|---|
 | WebGL | `Plugins/WebGL/ChangGoogleSignIn.jslib`: a popup with Google's OpenID Connect page (`response_type=id_token`, `prompt=select_account`, random `state` and `nonce`). Google returns to `google-auth/` of the same site (`WebGLTemplates/ChangPWA/google-auth/index.html`), which sends the token back with a `BroadcastChannel` (or `window.opener`) and closes. |
-| Android | `Plugins/Android/ChangGoogleSignIn.androidlib`: Credential Manager with `GetSignInWithGoogleOption` (the "Sign in with Google" account picker), the token is requested for the **Web** client ID. |
+| Android | `Plugins/Android/ChangGoogleSignIn.androidlib` (logcat tag `ChangGoogleSignIn`): Credential Manager with `GetSignInWithGoogleOption` (the "Sign in with Google" account picker), the token is requested for the **Web** client ID. |
 | Editor, iOS, other | not supported, the Google buttons are hidden. iOS comes with the iOS release. |
 
 Why not Google Identity Services `google.accounts.id` on WebGL: `prompt()` (One Tap / FedCM) is not shown again for hours
@@ -132,7 +132,7 @@ A blocked popup is shown as an error.
 
 Why Credential Manager on Android: the Google Sign-In for Unity plugin (`googlesamples/google-signin-unity`) is archived and
 uses the deprecated `GoogleSignInClient`; Credential Manager is what Google recommends now and needs only a small Java bridge
-and three Gradle dependencies (`androidx.credentials`, `credentials-play-services-auth`, `googleid`), no Unity package.
+and Gradle dependencies (`androidx.credentials`, `credentials-play-services-auth`, `googleid`, plus `androidx.core:core-ktx` and `androidx.loader:loader` for Android 13 and older; `compileSdk` and `buildToolsVersion` are inherited from `:unityLibrary`), no Unity package.
 
 The client ID is in `Assets/Project/Resources/GoogleSignInConfig.asset` (`WebClientId`). It is public, not a secret (every page
 with Google sign-in shows it); there is no client secret anywhere. Empty: the Google buttons are hidden.
@@ -151,10 +151,9 @@ with Google sign-in shows it); there is no client secret anywhere. Empty: the Go
    - Authorized redirect URIs: the same hosts with `/google-auth/`: `https://kruchaang.win/google-auth/`, `https://www.kruchaang.win/google-auth/`,
      `https://staging.kruchaang.win/google-auth/`, `https://dev.kruchaang.win/google-auth/` (local: `http://localhost:<port>/google-auth/`).
    - Copy the **Client ID** (`….apps.googleusercontent.com`) into `GoogleSignInConfig.asset` → Web Client Id (done, the asset holds the client `KruChaang Web`). The client secret is not needed, don't copy it anywhere.
-3. **Android client** (open: until it exists, Google sign-in fails on Android; the Google buttons are visible on Android builds): Clients → Create client → Android, package name `com.roman.kolychev.Chang`, SHA-1 of the signing key
-   (`keytool -list -v -keystore <keystore> -alias <alias>`, it asks for the keystore password; the SHA-1 is not a secret).
-   Add one Android client per signing key: the upload/developer key, and later the Google Play app signing key
-   (Play Console → Setup → App signing). Its client ID is not used in code.
+3. **Android client** (done): Clients → Create client → Android, name `KruChaang Android`, package name `com.roman.kolychev.Chang`, for key `dev` of `ChangExternal/AndroidKeystore/developer.keystore` (PKCS12 key created 2026-12-19; signs dev, staging and production APKs), SHA-1 `CD:51:C0:00:92:21:0A:13:8B:B2:57:36:D0:71:20:2F:40:5A:31:40` (not a secret). Read from the built APK with `apksigner verify --print-certs` (see [build-and-deploy.md](build-and-deploy.md#android-signing)); `keytool -list -v -keystore <keystore> -alias <alias>` (asks for the keystore password) is the alternative.
+   Add one Android client per signing key: a new signing key needs a new client, and the Google Play app signing key (Play Console → Setup → App signing) needs its own client later. Its client ID is not used in code.
+   State (2026-12-27): checked on Samsung Galaxy S10e (SM-G970F, Android 12) with the dev and production APKs.
 4. **Unity Dashboard** (done) → the project → Player Authentication → Identity providers → Add → **Google**: the Web Client ID from step 2.
    Accounts are shared by all environments, so this is done once.
 

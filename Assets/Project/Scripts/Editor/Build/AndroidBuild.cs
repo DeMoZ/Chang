@@ -27,6 +27,11 @@ namespace Chang.Editor.Build
 
         public static bool Build(string environment, BuildOptions options)
         {
+            if (!AndroidKeystorePassword.TryFill())
+            {
+                return false;
+            }
+
             string path = $"{OutputFolder}/Chang-{PlayerSettings.bundleVersion}-{environment}.apk";
             Directory.CreateDirectory(OutputFolder);
 
