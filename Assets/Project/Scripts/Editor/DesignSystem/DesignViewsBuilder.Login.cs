@@ -59,6 +59,7 @@ namespace Chang.Editor.DesignSystem
                 var selectStatus = Hint(actions, "SelectStatusLbl");
                 selectStatus.alignment = TextAlignmentOptions.Center;
                 selectStatus.textWrappingMode = TextWrappingModes.Normal;
+                selectStatus.color = PenpotDocument.ParseColor("#e04f4a");
                 selectStatus.transform.SetSiblingIndex(actions.childCount - 2);
                 var designActions = (RectTransform)Q(screen, "Actions");
                 var actionsLayout = actions.GetComponent<VerticalLayoutGroup>();
@@ -114,6 +115,9 @@ namespace Chang.Editor.DesignSystem
                 Stretch(logged);
                 var account = BottomCard(logged, "AccountCard/Default", "Account");
                 var confirm = BottomCard(logged, "AccountCard/Confirm", "Confirm");
+                var confirmFitter = GetOrAdd<ContentSizeFitter>(confirm);
+                confirmFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+                confirmFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
                 Localize(Q(account, "Header|Title"), "Login.Account", "Account");
                 Localize(Q(account, "Buttons|LogOut|Label"), "Lobby.Profile.LogOut", "Log out");
@@ -126,6 +130,16 @@ namespace Chang.Editor.DesignSystem
                 Localize(Q(confirm, "Body"), "Login.DeleteConfirm", "All your progress will be lost. This can’t be undone.");
                 Localize(Q(confirm, "Buttons|Back|Label"), "Login.Back", "Back");
                 Localize(Q(confirm, "Buttons|Delete|Label"), "Login.DeleteSure", "Delete");
+                var confirmStatus = Hint(confirm, "ConfirmStatusLbl");
+                confirmStatus.alignment = TextAlignmentOptions.Left;
+                confirmStatus.textWrappingMode = TextWrappingModes.Normal;
+                confirmStatus.color = PenpotDocument.ParseColor("#e04f4a");
+                var confirmStatusLe = GetOrAdd<LayoutElement>(confirmStatus.gameObject);
+                confirmStatusLe.minWidth = 0f;
+                confirmStatusLe.preferredWidth = 0f;
+                confirmStatusLe.flexibleWidth = 1f;
+                confirmStatus.transform.SetSiblingIndex(Q(confirm, "Buttons").GetSiblingIndex());
+                Hide(confirmStatus.transform);
                 var notSureBtn = ButtonOn(Q(confirm, "Buttons|Back"));
                 var sureBtn = ButtonOn(Q(confirm, "Buttons|Delete"));
                 Hide(confirm);
@@ -144,6 +158,7 @@ namespace Chang.Editor.DesignSystem
                 var guestStatus = Hint(guestContent, "GuestStatusLbl");
                 guestStatus.alignment = TextAlignmentOptions.Center;
                 guestStatus.textWrappingMode = TextWrappingModes.Normal;
+                guestStatus.color = PenpotDocument.ParseColor("#e04f4a");
                 guestGoogleBtn.transform.SetSiblingIndex(1);
 
                 Hide(logged);
@@ -175,6 +190,7 @@ namespace Chang.Editor.DesignSystem
                     ("_logOutBtn", logOutBtn),
                     ("_deleteBtn", deleteBtn),
                     ("_confirmContent", confirm.gameObject),
+                    ("_confirmStatusLbl", confirmStatus),
                     ("_notSureBtn", notSureBtn),
                     ("_sureBtn", sureBtn),
                     ("_closeBtn", closeBtn),

@@ -1,5 +1,6 @@
 using System.Linq;
 using NUnit.Framework;
+using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
@@ -61,6 +62,42 @@ namespace Chang.Tests.EditMode
 
             Assert.AreEqual(1, visible.Length, "visible Close buttons in the card");
             Assert.AreSame(visible[0], closeBtn);
+        }
+
+        [Test]
+        public void ConfirmStatusLabel_IsWiredHiddenWrappingBeforeButtonsWithErrorColor()
+        {
+            var confirm = Field<GameObject>("_confirmContent");
+            var confirmStatus = Field<TMP_Text>("_confirmStatusLbl");
+            Assert.IsNotNull(confirm);
+            Assert.IsNotNull(confirmStatus);
+            Assert.AreSame(confirm.transform, confirmStatus.transform.parent);
+            Assert.IsFalse(confirmStatus.gameObject.activeSelf);
+            Assert.AreEqual(TextWrappingModes.Normal, confirmStatus.textWrappingMode);
+
+            var layoutElement = confirmStatus.GetComponent<LayoutElement>();
+            Assert.IsNotNull(layoutElement);
+            Assert.Greater(layoutElement.flexibleWidth, 0f);
+
+            var buttons = confirm.transform.Find("Buttons");
+            Assert.IsNotNull(buttons);
+            Assert.AreEqual(buttons.GetSiblingIndex() - 1, confirmStatus.transform.GetSiblingIndex());
+
+            ColorUtility.TryParseHtmlString("#e04f4a", out var expectedColor);
+            Assert.AreEqual(expectedColor.r, confirmStatus.color.r, 0.01f);
+            Assert.AreEqual(expectedColor.g, confirmStatus.color.g, 0.01f);
+            Assert.AreEqual(expectedColor.b, confirmStatus.color.b, 0.01f);
+        }
+
+        [Test]
+        public void ConfirmContent_HasVerticalPreferredSizeFitter()
+        {
+            var confirm = Field<GameObject>("_confirmContent");
+            Assert.IsNotNull(confirm);
+
+            var fitter = confirm.GetComponent<ContentSizeFitter>();
+            Assert.IsNotNull(fitter);
+            Assert.AreEqual(ContentSizeFitter.FitMode.PreferredSize, fitter.verticalFit);
         }
 
         private static bool IsVisibleIn(Transform t, Transform card)
