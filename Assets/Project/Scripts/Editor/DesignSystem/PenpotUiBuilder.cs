@@ -8,6 +8,7 @@ using Newtonsoft.Json.Linq;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TextCore;
 using UnityEngine.UI;
 using UnityEngine.UI.Extensions;
 using UnityEngine.UI.ProceduralImage;
@@ -27,6 +28,42 @@ namespace Chang.Editor.DesignSystem
         public const string StrokeName = "#stroke";
         public const string ImageName = "#img";
         public const string SpacerPrefix = "#spacer";
+
+        internal static readonly OTL_FeatureTag[] DefaultFontFeatures =
+        {
+            OTL_FeatureTag.kern,
+            OTL_FeatureTag.mark,
+            OTL_FeatureTag.mkmk
+        };
+
+        internal static void EnsureFontFeatures(TMP_Text text)
+        {
+            if (text == null)
+            {
+                return;
+            }
+
+            var current = text.fontFeatures;
+            if (current != null && current.Count == DefaultFontFeatures.Length)
+            {
+                var matches = true;
+                for (var i = 0; i < DefaultFontFeatures.Length; i++)
+                {
+                    if (current[i] != DefaultFontFeatures[i])
+                    {
+                        matches = false;
+                        break;
+                    }
+                }
+
+                if (matches)
+                {
+                    return;
+                }
+            }
+
+            text.fontFeatures = new List<OTL_FeatureTag>(DefaultFontFeatures);
+        }
 
         public class Options
         {
@@ -952,6 +989,7 @@ namespace Chang.Editor.DesignSystem
             if (tmp.overflowMode != TextOverflowModes.Overflow) tmp.overflowMode = TextOverflowModes.Overflow;
             if (tmp.margin != Vector4.zero) tmp.margin = Vector4.zero;
             if (tmp.raycastTarget) tmp.raycastTarget = false;
+            EnsureFontFeatures(tmp);
 
             // Outside of flex layouts auto-sized texts are sized by a ContentSizeFitter.
             var inFlex = parent != null && PenpotDocument.IsFlex(parent) && !IsAbsolute(s);
