@@ -1,3 +1,4 @@
+using Chang.Editor.Build;
 using Chang.Games.Surfaces;
 using NUnit.Framework;
 
@@ -58,5 +59,76 @@ public class GameSurfaceTests
     public void IsTelegramHash(string hash, bool expected)
     {
         Assert.AreEqual(expected, GamePlatform.IsTelegramHash(hash));
+    }
+
+    [Test]
+    public void EnableHardwareAcceleration_ReplacesFalseOnUnityPlayerActivity()
+    {
+        const string input = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+                             "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n" +
+                             "  <application>\n" +
+                             "    <activity android:name=\"com.unity3d.player.UnityPlayerActivity\" android:enabled=\"true\" android:hardwareAccelerated=\"false\" />\n" +
+                             "    <activity android:name=\"com.google.android.gms.auth.api.signin.internal.SignInHubActivity\" android:exported=\"false\" />\n" +
+                             "  </application>\n" +
+                             "</manifest>";
+
+        string result = AndroidBuild.EnableHardwareAcceleration(input, out bool matched);
+
+        Assert.IsTrue(matched);
+        StringAssert.Contains("encoding=\"utf-8\"", result);
+        StringAssert.Contains("android:enabled=\"true\"", result);
+        StringAssert.Contains("android:hardwareAccelerated=\"true\"", result);
+        StringAssert.DoesNotContain("android:hardwareAccelerated=\"false\"", result);
+        StringAssert.Contains("<activity android:name=\"com.google.android.gms.auth.api.signin.internal.SignInHubActivity\" android:exported=\"false\" />", result);
+    }
+
+    [TestCase("com.unity3d.player.UnityPlayerActivity")]
+    [TestCase("com.unity3d.player.UnityPlayerGameActivity")]
+    public void EnableHardwareAcceleration_AddsAttributeWhenMissing(string activityName)
+    {
+        string input = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+                       "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n" +
+                       "  <application>\n" +
+                       $"    <activity android:name=\"{activityName}\" android:exported=\"true\" />\n" +
+                       "  </application>\n" +
+                       "</manifest>";
+
+        string result = AndroidBuild.EnableHardwareAcceleration(input, out bool matched);
+
+        Assert.IsTrue(matched);
+        StringAssert.Contains("android:hardwareAccelerated=\"true\"", result);
+        StringAssert.Contains("android:exported=\"true\"", result);
+    }
+
+    [Test]
+    public void EnableHardwareAcceleration_ReturnsUnmatchedWhenNoUnityActivity()
+    {
+        const string input = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+                             "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n" +
+                             "  <application>\n" +
+                             "    <activity android:name=\"com.example.OtherActivity\" android:hardwareAccelerated=\"true\" />\n" +
+                             "  </application>\n" +
+                             "</manifest>";
+
+        string result = AndroidBuild.EnableHardwareAcceleration(input, out bool matched);
+
+        Assert.IsFalse(matched);
+        Assert.AreEqual(input, result);
+    }
+
+    [Test]
+    public void EnableHardwareAcceleration_LeavesAlreadyTrueUnchanged()
+    {
+        const string input = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+                             "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n" +
+                             "  <application>\n" +
+                             "    <activity android:name=\"com.unity3d.player.UnityPlayerActivity\" android:hardwareAccelerated=\"true\" />\n" +
+                             "  </application>\n" +
+                             "</manifest>";
+
+        string result = AndroidBuild.EnableHardwareAcceleration(input, out bool matched);
+
+        Assert.IsTrue(matched);
+        Assert.AreEqual(input, result);
     }
 }

@@ -3,16 +3,18 @@ package com.roman.kolychev.chang.gamewebview;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.ViewGroup;
-import android.view.WindowManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebMessageCompat;
@@ -65,9 +67,6 @@ public final class GameWebViewBridge {
                     notifyUnity(METHOD_CRASH, "");
                     return;
                 }
-
-                activity.getWindow().setFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-                        WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
 
                 WebView view = new WebView(activity);
                 WebSettings settings = view.getSettings();
@@ -128,6 +127,7 @@ public final class GameWebViewBridge {
 
                 container = layout;
                 webView = view;
+                registerBackCallback(activity);
                 view.loadUrl(url);
                 view.requestFocus();
             } catch (Exception e) {
@@ -161,6 +161,7 @@ public final class GameWebViewBridge {
     }
 
     private static void closeOnUiThread() {
+        unregisterBackCallback();
         replyProxy = null;
         WebView view = webView;
         FrameLayout layout = container;
@@ -176,6 +177,51 @@ public final class GameWebViewBridge {
             view.setWebViewClient(new WebViewClient());
             view.removeAllViews();
             view.destroy();
+        }
+    }
+
+    private static void registerBackCallback(Activity activity) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return;
+        }
+
+        Api33Back.register(activity);
+    }
+
+    private static void unregisterBackCallback() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return;
+        }
+
+        Api33Back.unregister();
+    }
+
+    private static final class Api33Back {
+        private static OnBackInvokedDispatcher dispatcher;
+        private static OnBackInvokedCallback callback;
+
+        static void register(Activity activity) {
+            OnBackInvokedDispatcher d = activity.getOnBackInvokedDispatcher();
+            OnBackInvokedCallback cb = () -> notifyUnity(METHOD_BACK, "");
+            d.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, cb);
+            dispatcher = d;
+            callback = cb;
+        }
+
+        static void unregister() {
+            OnBackInvokedDispatcher d = dispatcher;
+            OnBackInvokedCallback cb = callback;
+            dispatcher = null;
+            callback = null;
+            if (d == null || cb == null) {
+                return;
+            }
+
+            try {
+                d.unregisterOnBackInvokedCallback(cb);
+            } catch (Exception e) {
+                Log.w(TAG, "unregister back callback failed: " + e.getClass().getSimpleName());
+            }
         }
     }
 

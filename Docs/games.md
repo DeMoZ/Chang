@@ -7,9 +7,9 @@ This page tracks the `web-minigames` spike results. Full architecture, protocol 
 Measured against:
 
 - **Chang dev host:** `https://dev.kruchaang.win/` (Cloudflare Pages deployment `5c3a5bc0-e618-4859-8531-7fd2ad24c21a`, WebGL Release `0.1.2` Brotli, CCD `dev` release `#41`)
-- **Myth Army dev build:** `https://dev-mytharmy.kruchaang.win/#host=chang&v=1` (commit `357f779`, Cloudflare Pages deployment `059becb5.mytharmy.pages.dev`, `ChangGamesSdk v1.0.0`)
+- **Myth Army dev build:** `https://dev-mytharmy.kruchaang.win/#host=chang&v=1` (spike commit `357f779`, `059becb5.mytharmy.pages.dev`; updated 2026-12-28 to commit `0f8f181`, `1cf0d26f.mytharmy.pages.dev`, `ChangGamesSdk v1.0.0`)
 - **Dev backend:** `https://dev-api.kruchaang.win` (`platform-v0`, `main` `9e70fa1`)
-- **Date:** 2026-12-27
+- **Date:** 2026-12-27 (Android WebView + Access removal update: 2026-12-29)
 
 ### Hosted launch matrix (5.1)
 
@@ -21,7 +21,7 @@ Measured against:
 | Telegram iOS | `iframe` | Pending | Pending | Pending | Pending | Pending | Pending | Pending (plain link in Telegram in-app browser; 10-min play check required; reports platform `webgl` without Mini App) |
 | Telegram Android | `iframe` | Pending | Pending | Pending | Pending | Pending | Pending | Pending (plain link in Telegram in-app browser; Telegram not installed on S10e) |
 | Telegram Web | `iframe` | N/A (plain link) | N/A | N/A | N/A | N/A | N/A | Opening `https://dev.kruchaang.win/` from Telegram Web opens a standard browser tab (equivalent to Desktop Chrome above; no Telegram Mini App bot in this spike) |
-| Dev Android APK | `webview` | Pending | Pending | Pending | Pending | Pending | Pending | Pending (waiting on task `3.8` APK build and second Android version) |
+| Dev Android APK | `webview` | Pre-fix pass / black canvas (no Access block; `android:hardwareAccelerated="false"` in merged manifest; fixed & rebuilt 2026-12-29, re-test pending) | Pending visual check (Chang `PlayerId` `M6wTnBFHKJNn5Vgz1TDdOvqnfvt7`) | Pass (`host< auth.refresh id=g1` → `host> auth.token id=g1` at `14.1 s`) | Pending re-test (post-Back screenshot still black on pre-fix APK) | `5.7 s` to `ready` / `6.0 s` to `launch` / `14.1 s` to `auth.token` (pre-fix APK on S10e Android 12) | Chang PSS `629 → 669 MB` (`SwapPss 231 MB`), WebView renderer PSS `235 MB` (`RSS 276 MB`); Myth Army WASM heap `64.0 → 76.8 MB` | Galaxy S10e `SM-G970F` (Android 12 API 31, `2280×1080`): `Total frames rendered: 0` led to fixing `android:hardwareAccelerated="true"` via `IPostGenerateGradleAndroidProject` and adding API 33+ `OnBackInvokedCallback` (`Api33Back`). EditMode `176/176` passed; rebuilt APK verified (`aapt2`/`DEX`/`apksigner`). Re-test pending on unlocked S10e (Android 12, busy/locked), `SM-X115` (Android 16 API 36, locked), renderer crash (`am crash`), and external link check |
 
 ### Navigate mode (5.2)
 
@@ -33,4 +33,4 @@ Measured against:
 ### Gate decisions (5.3)
 
 - `webLaunchMode` per platform: Pending owner decision.
-- Cloudflare Access on dev game sites: Pending owner decision.
+- Cloudflare Access on dev game sites: Disabled on `dev-mytharmy.kruchaang.win` (owner decision 2026-12-28, applied 2026-12-29; verified `HTTP/2 200`; relies on `noindex` + dev-only tokens per design.md R2). `dev.kruchaang.win`, `staging.*`, and `dev.mytharmy.pages.dev` remain behind Access (`HTTP/2 302`).
