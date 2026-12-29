@@ -2,8 +2,8 @@
 
 ## 1. Backend deployment follow-up (`DeMoZ/KruChaangPlatform`)
 
-- [ ] 1.1 **(owner)** Add `UNITY_AUTH_ENABLED=true`, `JWT_ISSUER=https://dev-api.kruchaang.win`, `GOOGLE_CLIENT_IDS` (public Web Client ID from `GoogleSignInConfig.asset`), and a generated `JWT_SIGNING_SECRET` to `/opt/kruchaang-dev/.env` on VM `kruchaang`, then re-run `Deploy dev` in `DeMoZ/KruChaangPlatform`. Verify: `Deploy dev` succeeds, `curl -s -o /dev/null -w '%{http_code}\n' https://dev-api.kruchaang.win/health` prints `200`, and `POST https://dev-api.kruchaang.win/v1/auth/guest` with `{"env":"dev"}` returns `200` with `accessToken` and `refreshToken`.
-- [ ] 1.2 **(owner)** Add `UNITY_AUTH_ENABLED=true`, `JWT_ISSUER=https://api.kruchaang.win`, `GOOGLE_CLIENT_IDS`, and a generated `JWT_SIGNING_SECRET` to `/opt/kruchaang/.env` on VM `kruchaang`, then run `Promote to production` in `DeMoZ/KruChaangPlatform` before Chang staging/production verification. Verify: `Promote to production` succeeds and `curl -s -o /dev/null -w '%{http_code}\n' https://api.kruchaang.win/health` prints `200`.
+- [x] 1.1 **(owner)** Add `UNITY_AUTH_ENABLED=true`, `JWT_ISSUER=https://dev-api.kruchaang.win`, `GOOGLE_CLIENT_IDS` (public Web Client ID from `GoogleSignInConfig.asset`), and a generated `JWT_SIGNING_SECRET` to `/opt/kruchaang-dev/.env` on VM `kruchaang`, then re-run `Deploy dev` in `DeMoZ/KruChaangPlatform`. Verify: `Deploy dev` succeeds, `curl -s -o /dev/null -w '%{http_code}\n' https://dev-api.kruchaang.win/health` prints `200`, and `POST https://dev-api.kruchaang.win/v1/auth/guest` with `{"env":"dev"}` returns `200` with `accessToken` and `refreshToken`.
+- [x] 1.2 **(owner)** Add `UNITY_AUTH_ENABLED=true`, `JWT_ISSUER=https://api.kruchaang.win`, `GOOGLE_CLIENT_IDS`, and a generated `JWT_SIGNING_SECRET` to `/opt/kruchaang/.env` on VM `kruchaang`, then run `Promote to production` in `DeMoZ/KruChaangPlatform` before Chang staging/production verification. Verify: `Promote to production` succeeds and `curl -s -o /dev/null -w '%{http_code}\n' https://api.kruchaang.win/health` prints `200`.
 
 ## 2. Environment backend URL and HTTP transport
 
