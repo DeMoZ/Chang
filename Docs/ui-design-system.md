@@ -126,6 +126,7 @@ The import disables (does not delete) a nested component copy that the design mo
 | Lesson complete | Words · Mastery · Accuracy | from the lesson log: played word keys; mean mark of the played keys after the lesson ÷ max mark; correct answers ÷ answers |
 | Repeat | Words · Sentences · Answers | played words and sentences; answers kept in their logs (the last `LOG_LIMIT` of each key, so not the all-time total) |
 | Repeat due card | `18 words · 4 sentences`, `next batch in 4 h` | `RepetitionService.GetSummary`: due keys, time until the next not-due key becomes due (hidden when every key is due) |
+| Games tab | game cards (icon, title, description), error with Retry | `GamesController`, `GamesView`, `GameCardItem`, wired in `DesignViewsBuilder.Games.cs` (called from `DesignViewsBuilder.Screens.cs`, `GET /v1/games`) |
 
 ### Login
 
@@ -146,7 +147,7 @@ Penpot draws element states as component variants. `DesignStates` switches an el
 | Sentence chips (`Items/ChipToggle`, `ChipFixedToggle`) | WordChip Default, Placed / Fixed | `CToggle` |
 | Lesson in the book (`Items/LessonItem`) | LessonNode New, Score 0…100pct | `GameBookItem.SetProgress` (mark sum of the lesson) |
 | Section header (`Items/SectionHeader`) | SectionHeader Expanded, Collapsed | the chevron; collapsing hides the lessons |
-| Tab bar (`MainUI`) | TabBar Words, Sentences, Repeat, Profile | `MainUiView` |
+| Tab bar (`MainUI`) | TabBar Words, Sentences, Repeat, Games, Profile | `MainUiView` |
 | Feedback sheet (`GameOverlay`) | FeedbackSheet Correct, Wrong | `PagesContinueView` |
 | Result row (`Items/ResultRow`) | ResultRow Up, Down | `ResultItem` |
 

@@ -18,3 +18,8 @@
 | **Modifier** (M/R/G) | Flags of a word in a sentence: MixFiller, Replaceable, Gender. |
 | **Bus** | A shared data object: `MainScreenBus`, `GameBus`, `PagesBus`. |
 | **CCD** | Unity Cloud Content Delivery, where content bundles are downloaded from. |
+| **Catalog** | The list of available minigames returned by `GET /v1/games` for the current environment (filtered by platform and protocol version). |
+| **Host** | Chang when it opens a minigame, provides the auth token and environment over protocol 1, pauses itself, and handles exit, purchase, and sign-in requests. |
+| **Surface** | The platform container that displays a hosted minigame (`IframeGameSurface`, `NavigateGameSurface`, or `AndroidWebViewGameSurface`). |
+| **Content version** | A 12-character hex hash identifying an exported R2 games content snapshot (`<env>/<contentVersion>/base.json` and media), referenced by `<env>/manifest.json`. |
+| **Launch mode** | How a web minigame opens from Chang: `iframe` (overlay over Chang, default for web) or `navigate` (full-page redirect with fragment return to `#games` / `#game=<id>`). Android uses `webview`. |

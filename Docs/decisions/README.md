@@ -12,3 +12,4 @@ An ADR is a short record of one architectural decision: what was decided, why, a
 | # | Decision | Status |
 |---|---|---|
 | [0001](0001-docs-in-repo.md) | Documentation is kept in the repository under `Docs/` | Accepted |
+| [0002](0002-web-minigames.md) | Host minigames as external web apps instead of UPM packages | Accepted |

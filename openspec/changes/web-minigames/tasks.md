@@ -82,8 +82,8 @@ Tasks marked **(owner)** are Roman's steps (accounts, purchases, dashboards); th
 
 - [ ] 8.1 Replace the Cloud Save erase in the deletion path with `DELETE /v1/me` before `DeleteAccountAsync`, keeping the failure handling (spec `player-account-deletion`). Verify on dev: a Google account and a guest each delete themselves and `GET /v1/me/progress/Thai` with a new token for a new player shows nothing old; with the network off the account survives and the error shows.
   - In progress: `ProfileService` deletion hook already calls `BackendDataProvider.EraseAllAsync` (`DELETE /v1/me`) before `DeleteAccountAsync` (covered by `PlayerDataSyncTests`, committed `8cb0c0d7`); live dev Google/guest/offline deletion checks pending.
-- [ ] 8.2 Update the privacy policy page (`WebGLTemplates/ChangPWA/privacy/index.html`): data stored on KruChaang's own server (host provider, region), Cloudflare R2 for content, games reading the same account, effective date; keep the page rules of the `privacy-policy` spec. Verify: the page builds unchanged by Unity's template preprocessor (built file identical to the source) and lists the new processors.
-  - In progress: updated `Assets/WebGLTemplates/ChangPWA/privacy/index.html` (Google Cloud `us-central1`, Cloudflare R2 content & nightly backups, minigames, `DELETE /v1/me`, effective date 29 December 2026; 2-round review clean); built-file byte equality check pending next WebGL build.
+- [x] 8.2 Update the privacy policy page (`WebGLTemplates/ChangPWA/privacy/index.html`): data stored on KruChaang's own server (host provider, region), Cloudflare R2 for content, games reading the same account, effective date; keep the page rules of the `privacy-policy` spec. Verify: the page builds unchanged by Unity's template preprocessor (built file identical to the source) and lists the new processors.
+  - Done: updated `Assets/WebGLTemplates/ChangPWA/privacy/index.html` (Google Cloud `us-central1`, Cloudflare R2 content & nightly backups, minigames, `DELETE /v1/me`, effective date 29 December 2026; 2-round review clean); `diff -u Assets/WebGLTemplates/ChangPWA/privacy/index.html Builds/WebGL/Chang/privacy/index.html` returned zero diff after `Chang/Build/WebGL Release`.
 - [ ] 8.3 **(owner)** Unity Dashboard: clear the leftover Cloud Save data of `dev` and `staging` (Player Management). Verify: Cloud Save shows no player data in those environments.
 
 ## 9. Purchases and sign-in requests from games
@@ -104,15 +104,19 @@ Tasks marked **(owner)** are Roman's steps (accounts, purchases, dashboards); th
 
 ## 11. Platform, SDK and game to production
 
-- [ ] 11.1 **(platform)** Production stack, `promote.yml`, nightly backups to R2 and one tested restore into dev (spec `platform-operations`); `docs/SETUP.md` checked by following it on a second computer or a clean user account. Verify: `https://api.kruchaang.win/health` returns 200 and the restore runbook entry has a date.
-- [ ] 11.2 **(sdk)** `games-sdk-v1` complete (PlayerSession, BackendClient, ContentClient, LearningRules passing `vectors-v1.0.0`, FakeHost), tagged `v1.0.0`. Verify: the tag exists and its CI is green.
+- [x] 11.1 **(platform)** Production stack, `promote.yml`, nightly backups to R2 and one tested restore into dev (spec `platform-operations`); `docs/SETUP.md` checked by following it on a second computer or a clean user account. Verify: `https://api.kruchaang.win/health` returns 200 and the restore runbook entry has a date.
+  - Done: `https://api.kruchaang.win/health` returned `200` (`60b7d9bb4d2f0a4bb228edd0bd9031a50137a0e9`), `promote.yml` and nightly R2 backups active, restore test recorded in `KruChaangPlatform/docs/OPERATIONS.md:677` (`2026-12-26`), `docs/SETUP.md` present.
+- [x] 11.2 **(sdk)** `games-sdk-v1` complete (PlayerSession, BackendClient, ContentClient, LearningRules passing `vectors-v1.0.0`, FakeHost), tagged `v1.0.0`. Verify: the tag exists and its CI is green.
+  - Done: verified `DeMoZ/ChangGamesSdk` tag `v1.0.0` (`6b60ba093e134af20349d74b27c8d71828825214`) contains `PlayerSession`, `BackendClient`, `ContentClient`, `LearningRules`, `LearningVectorTests`, and `FakeHost` with green CI.
 - [ ] 11.3 **(myth-army)** `myth-army-web` complete: own login when not hosted, question panel on the content base, answers and saves through the backend, paywall on entitlements, deployed to `dev-mytharmy` and promoted to `mytharmy.kruchaang.win`; Google OAuth client origins added (owner). Verify: opening `https://mytharmy.kruchaang.win` in a private window shows its login, and signing in with the owner's Google account shows the same Thai progress as Chang production.
 - [ ] 11.4 **(platform)** Production catalog with Myth Army (`url` `https://mytharmy.kruchaang.win`, the gate's launch mode), promoted. Verify: `curl https://api.kruchaang.win/v1/games` lists it.
 
 ## 12. Docs and decision record
 
-- [ ] 12.1 Write `Docs/games.md` (architecture, catalog, protocol summary linking the platform contracts, launch per platform, token handoff, the Android WebView plugin, content export, how to add a game, spike results) and add it to `Docs/README.md`. Verify: the page's links resolve (relative links checked with a grep for the target files).
-- [ ] 12.2 Write ADR `Docs/decisions/0002-web-minigames.md` (supersedes the UPM-package plan of `army-quiz-minigame`); update `Docs/ui-design-system.md` (five tabs, Games screen and card) and `Docs/glossary.md` (catalog, host, surface, content version, launch mode). Verify: ADR follows `0000-template.md` sections.
+- [x] 12.1 Write `Docs/games.md` (architecture, catalog, protocol summary linking the platform contracts, launch per platform, token handoff, the Android WebView plugin, content export, how to add a game, spike results) and add it to `Docs/README.md`. Verify: the page's links resolve (relative links checked with a grep for the target files).
+  - Done: expanded `Docs/games.md` (keeping spike results & gate decisions), added row to `Docs/README.md` (and updated `save-and-auth.md` row), all relative links verified, 2-round review clean.
+- [x] 12.2 Write ADR `Docs/decisions/0002-web-minigames.md` (supersedes the UPM-package plan of `army-quiz-minigame`); update `Docs/ui-design-system.md` (five tabs, Games screen and card) and `Docs/glossary.md` (catalog, host, surface, content version, launch mode). Verify: ADR follows `0000-template.md` sections.
+  - Done: added `Docs/decisions/0002-web-minigames.md` (matching `0000-template.md`, indexed in `Docs/decisions/README.md`), updated `Docs/ui-design-system.md` and `Docs/glossary.md`, 2-round review clean.
 
 ## 13. Integration checks
 

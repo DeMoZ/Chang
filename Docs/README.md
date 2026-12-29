@@ -16,7 +16,8 @@ This folder holds the development documentation: how the project is built, where
 | [Content pipeline](content-pipeline.md) | Google Sheets → configs, keys, images, sounds, Addressables/CCD |
 | [UI design system](ui-design-system.md) | Penpot redesign → theme tokens, component prefabs, screens; importer |
 | [Localization](localization.md) | SimpleLocalization, CSV files, languages |
-| [Profile, saves, auth](save-and-auth.md) | Player data, PlayerPrefs, Unity Cloud Save, login |
+| [Profile, saves, auth](save-and-auth.md) | Player data, PlayerPrefs, KruChaang backend, login |
+| [Games](games.md) | Web minigames architecture, catalog, protocol, surfaces, Android WebView, R2 content, spike results |
 | [Build and deploy](build-and-deploy.md) | Platforms, WebGL, Unity Play, building bundles |
 | [Conventions](conventions.md) | Code style and rules that are easy to break |
 | [Glossary](glossary.md) | Project terms |

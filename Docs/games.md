@@ -1,6 +1,89 @@
 # Games
 
-This page tracks the `web-minigames` spike results. Full architecture, protocol summary, launch flow, Android WebView plugin, content export, and how-to-add-a-game documentation will be written in task `12.1` after the `5.3` gate.
+Chang hosts minigames as external web apps (for example Myth Army on its own Cloudflare Pages site) instead of bundling them as UPM packages — see [ADR 0002](decisions/0002-web-minigames.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    C[Chang Host<br/>WebGL / Telegram / Android] -->|GET /v1/games (public)<br/>/v1/me* (Bearer token)| API[KruChaangPlatform<br/>dev-api / api.kruchaang.win]
+    C -->|protocol 1 over<br/>iframe or WebView| G[Minigame Site<br/>mytharmy.kruchaang.win]
+    G -->|ChangGamesSdk v1<br/>profile, progress, saves, entitlements| API
+    G -->|base.json + media| R2[Cloudflare R2<br/>content.kruchaang.win/env/]
+    C -->|export / publish / promote| R2
+```
+
+- **Chang host:** `GameFSM` appends `StateType.Minigame` (`Assets/Project/Scripts/Game/FSM/GameFSMStates/MinigameState.cs`). Shared protocol contracts live in `Assets/Project/Scripts/Game/Games/Contracts/Chang.Games.Contracts.asmdef` (`GameBridge`, `GameMessages`, `IGameSurface`).
+- **Backend:** `DeMoZ/KruChaangPlatform` serves `/v1/games`, `/v1/me`, profile, progress (`writer-merge`), game saves, entitlements, and `DELETE /v1/me` on `https://dev-api.kruchaang.win` (`dev`) and `https://api.kruchaang.win` (`staging`/`production`).
+- **Games SDK:** `DeMoZ/ChangGamesSdk` (`com.kruchaang.games.sdk` v1.0.0) provides `PlayerSession`, `BackendClient`, `ContentClient`, `LearningRules` (passing pinned `vectors-v1.0.0`), and `FakeHost` for standalone/editor testing.
+- **Shared content:** exported to Cloudflare R2 at `https://content.kruchaang.win/<env>/` (see [Content pipeline](content-pipeline.md#games-content-export-cloudflare-r2)).
+
+## Catalog
+
+- `Assets/Project/Scripts/Game/Games/GamesCatalogClient.cs` calls `GET /v1/games` without auth (`authorized: false`) with a 60 s cache, filters entries by current platform and supported protocol (`1`), and preserves the last loaded catalog on subsequent network errors while initial load failures (`Games == null`) show the error/Retry state (`GetAsync(force: true)`).
+- The **Games** tab (`Assets/Project/Scripts/Game/MainTabs/GamesScreen/`: `GamesController.cs`, `GamesView.cs`, `GameCardItem.cs`) renders catalog cards (icon, title, description) and the error/Retry state.
+
+## Protocol 1 summary
+
+Messages are JSON envelopes `{ "v": 1, "type": "<type>", "id": "<optional>", "payload": { ... } }` parsed and serialized by `GameBridge.cs`. The authoritative JSON schema lives in `DeMoZ/KruChaangPlatform` (tags `contracts-v1.0.0` / `contracts-v1.1.0`), copied for contract tests at `Assets/Project/Tests/Editor/Games/protocol.schema.json`.
+
+| Direction | `type` | Purpose |
+| --- | --- | --- |
+| Game → Host | `ready` | Game finished booting and is ready for `launch` (`protocol: 1`) |
+| Host → Game | `launch` | Initial session: `token`, `env`, `apiUrl`, `contentUrl`, `uiLang`, `learnLang`, `platform`, `safeArea`, `muted`, `isGuest` |
+| Game → Host | `auth.refresh` | Requests a refreshed access token (matched by `id`) |
+| Host → Game | `auth.token` | Reply with a token valid for at least 5 more minutes |
+| Host → Game | `pause` / `resume` | App focus or visibility changes |
+| Host → Game | `back` | Android Back button forwarded to the game first |
+| Game → Host | `exit` | Closes the game and returns Chang to the Games tab |
+| Game → Host | `purchase.request` | Requests purchase of `productId` (matched by `id`) |
+| Host → Game | `purchase.result` | `success`, `cancelled`, `failed`, `not-available`, or `signin-needed` |
+| Game → Host | `signin.request` | Closes the game and opens the Profile tab with the guest card |
+| Both | `error` | Error code/message (optional `replyTo`) |
+
+Unknown message types are ignored. Malformed JSON envelopes are dropped without throwing.
+
+## Launch per platform and HostPause
+
+`GameLaunchController.cs` opens one game at a time via `IGameSurface`, applies `HostPause.cs` (`Time.timeScale = 0`, `AudioListener.pause = true`, `Application.targetFrameRate = 5`, restored on close), enforces a 20 s `ready` timeout with the `Games.LoadFailed` popup, and awaits `ProfileService.ReloadProgressAsync(closeCt)` on close (with `_closeCts` cancelling in-flight reloads if `MinigameState.Exit()` fires).
+
+- **WebGL `iframe` (default for web):** `IframeGameSurface.cs` + `Assets/Plugins/WebGL/ChangGameFrame.jslib` mounts a full-viewport iframe (`allow="autoplay; fullscreen"`, `referrerpolicy="no-referrer"`), posts only to the game's exact origin, checks both `event.origin` and `event.source` on incoming messages, and removes the iframe on close.
+- **WebGL `navigate` (fallback):** `GameLaunchController.NavigateAsync` saves progress first, then `NavigateGameSurface.cs` navigates the tab to the game URL with fragment parameters (`host`, `v`, `token`, `env`, `return`), and relies on `Assets/WebGLTemplates/ChangPWA/index.html` (`#games` / `#game=<id>`) to auto-start Chang and return to the Games tab or reopen the game. Telegram in-app browsers are detected from `tgWebAppPlatform` or `tgWebAppData` in the start URL fragment (`platform: telegram`).
+- **Android WebView:** `AndroidWebViewGameSurface.cs` delegates to the native plugin below.
+- **Editor:** `LobbyState.ShowOpenInBuildPopup` shows `Games.OpenInBuild` instead of launching a surface.
+
+## Token handoff, purchases, and sign-in
+
+- **Token handoff:** `GameTokenProvider.cs` checks JWT expiry (`GameToken.cs`) and refreshes when less than 5 minutes remain. Tokens are delivered only via origin-scoped `postMessage` / WebView reply proxy (or the URL fragment in `navigate` mode) — never in query strings, logs, or catalog requests.
+- **Purchases:** `GamePurchaseRouter.cs` handles `purchase.request`: guests receive `signin-needed` without calling the backend; `dev` calls `POST /v1/me/entitlements/dev-grant` and returns `success` (or `signin-needed` on `403 signin_needed`, `failed` on errors); `staging` and `production` return `not-available` until store providers are added.
+- **Sign-in requests:** `signin.request` closes the game with `MainTabType.Profile` and `openGuestSignIn: true` (`GameBus.OpenGuestSignIn` → `LobbyState` → `LobbyController.ReturnToTab(tab, openGuestSignIn)`), opening the guest account card (`MainScreenBus.OnLogOutClicked`).
+
+## Android WebView plugin
+
+`Assets/Plugins/Android/ChangGameWebView.androidlib` provides a thin native overlay (`GameWebViewBridge.java`, `androidx.webkit:webkit`):
+
+- Full-screen WebView layered over the Unity view with autoplay and hardware acceleration enabled.
+- `AndroidWebViewManifestPostprocessor` in `Assets/Project/Scripts/Editor/Build/AndroidBuild.cs` sets `android:hardwareAccelerated="true"` on `UnityPlayerActivity` / `UnityPlayerGameActivity` in the generated Gradle manifest so WebGL renders inside the WebView.
+- Origin-scoped `addWebMessageListener` sends game messages via `UnitySendMessage` to `GameWebViewReceiver.cs` and replies over the reply proxy; navigation to other origins opens externally (`shouldOverrideUrlLoading`).
+- API 33+ `OnBackInvokedCallback` is isolated inside the nested `Api33Back` class behind `Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU` to avoid ART verification soft-fails on API 25–32.
+- `onRenderProcessGone` closes the WebView, fires the crash callback (`Games.LoadFailed` popup), and keeps Chang alive.
+
+## Content export and R2 layout
+
+Games read shared Thai learning content from Cloudflare R2 (`https://content.kruchaang.win/<env>/`):
+
+- `<env>/<contentVersion>/base.json` and media files copied at their Addressables paths (`Cache-Control: public, max-age=31536000, immutable`).
+- `<env>/manifest.json` (`{"contentVersion":"<12-hex>","publishedAt":"<UTC ISO-8601>"}`, `Cache-Control: no-cache`).
+
+Use **Chang/Content/Export for games** (`GamesContentExport.cs`), **Chang/Content/Publish games content to dev** (`GamesContentPublish.cs`), and **Chang/Content/Promote dev to production (live)** (`ContentRelease.cs`). See [Content pipeline](content-pipeline.md) and [Build and deploy](build-and-deploy.md) for the exact release order and token setup.
+
+## How to add a game
+
+1. Create a Cloudflare Pages project for the game (`dev-<slug>.kruchaang.win` for branch `dev`, `<slug>.kruchaang.win` for branch `main`) with `_headers` setting `Referrer-Policy: no-referrer` and `Content-Security-Policy: frame-ancestors` for the Chang hosts.
+2. Integrate `com.kruchaang.games.sdk` v1 (`HostBridge` / `PlayerSession` / `BackendClient` / `ContentClient` / `LearningRules`) and implement protocol 1 (`ready`, `launch`, `auth.refresh`, `exit`, `back`, `pause`/`resume`, optional `purchase.request` / `signin.request`).
+3. Add the game entry (and optional product IDs for entitlements) to `catalog/dev.json` in `DeMoZ/KruChaangPlatform` (with `webLaunchMode: "iframe"` or `"navigate"`), including its icon URL.
+4. Verify in Chang dev (WebGL + Android APK): card renders, `PlayerId` matches, `auth.refresh` works, exit returns to the Games tab, and progress updates appear in Chang after close.
+5. For production, disable any dev debug overlays, verify standalone login origins, add the entry to `catalog/production.json`, and promote.
 
 ## Spike results
 
