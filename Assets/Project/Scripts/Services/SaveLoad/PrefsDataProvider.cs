@@ -77,6 +77,7 @@ namespace Chang.Services.DataProvider
         public void Clear()
         {
             PlayerPrefs.DeleteKey(DataProviderConstants.ProfileDataKey);
+            PlayerPrefs.DeleteKey(DataProviderConstants.PendingSyncKeysKey);
             foreach (Languages language in Enum.GetValues(typeof(Languages)))
             {
                 PlayerPrefs.DeleteKey(DataProviderConstants.VocabularyProgressKey(language));
@@ -104,6 +105,25 @@ namespace Chang.Services.DataProvider
         public void DeletePendingGuestData()
         {
             PlayerPrefs.DeleteKey(DataProviderConstants.PendingGuestDataKey);
+            PlayerPrefs.Save();
+        }
+
+        public PendingSyncKeys LoadPendingSyncKeys()
+        {
+            return Load<PendingSyncKeys>(DataProviderConstants.PendingSyncKeysKey) ?? new PendingSyncKeys();
+        }
+
+        public void SavePendingSyncKeys(PendingSyncKeys keys)
+        {
+            if (keys == null || keys.IsEmpty)
+            {
+                PlayerPrefs.DeleteKey(DataProviderConstants.PendingSyncKeysKey);
+            }
+            else
+            {
+                Save(DataProviderConstants.PendingSyncKeysKey, keys);
+            }
+
             PlayerPrefs.Save();
         }
 

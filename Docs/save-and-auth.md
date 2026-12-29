@@ -12,20 +12,28 @@ Both providers implement `IDataProvider` and serialize to JSON (Newtonsoft).
 
 | Provider | Where |
 |---|---|
-| `PrefsDataProvider` | PlayerPrefs (local) |
-| `UnityCloudDataProvider` | Unity Cloud Save (`CloudSaveService.Instance.Data.Player`). Retries up to 3 times on rate limiting. Errors lead to re-authentication or are shown in a popup. |
+| `PrefsDataProvider` | PlayerPrefs (local offline copy plus `PendingSyncKeys` and `PendingGuestData`) |
+| `BackendDataProvider` | KruChaang backend via `BackendClient` (`/v1/me/profile`, `/v1/me/progress/{lang}`, `DELETE /v1/me`). `BackendClient` retries up to 3 times on 429/5xx honouring `Retry-After` and triggers re-authentication on 401. |
 
-Save keys: `ProfileData`, `{Language}_VocabularyProgressData`, `{Language}_SentencesProgressData`.
+Unity Cloud Save (`UnityCloudDataProvider`, `com.unity.services.cloudsave`) is retired.
+
+Local save keys: `ProfileData`, `{Language}_VocabularyProgressData`, `{Language}_SentencesProgressData`, `PendingSyncKeys`, `PendingGuestData`.
 
 ## Sync (`ProfileService`)
 
 `LoadStoredData`:
 
 1. Without an active session, requests authentication.
-2. Wipes local data that belongs to a different player (by player id).
-3. Compares cloud and local data by `UtcTime` and keeps the newer copy. If the local copy is newer, pushes it to the cloud.
+2. Merges any `PendingGuestData` into the signed-in account through `BackendDataProvider` first.
+3. Wipes local data that belongs to a different player (by player id).
+4. Loads the profile from `/v1/me/profile` and local PlayerPrefs, keeps the newer `UtcTime` and pushes local to the backend if local won.
+5. Loads progress from `/v1/me/progress/{lang}`, runs per-key writer merge (`PlayerDataMerge.WriterMergeProgress`) with local progress and `PendingSyncKeys`, pushes only local-newer/local-only/pending keys via `POST /v1/me/progress/{lang}`, clears synced keys, and persists the merged copy locally. When offline, keeps working from PlayerPrefs and preserves `PendingSyncKeys`.
 
-`SaveProgressAsync` runs after every answer and saves only the changed data to both stores.
+`AddVocabularyLog` and `AddSentenceLog` mark the changed key in `PendingSyncKeys`. `SaveProgressAsync` persists the local copy and `PendingSyncKeys`, sends only the changed keys to `POST /v1/me/progress/{lang}`, applies the server-merged logs, and clears only keys whose timestamp did not advance during the request.
+
+`ReloadProgressAsync` fetches backend progress and writer-merges it with memory/local progress; `GameLaunchController` calls it after a minigame closes so answers written by a game appear in Chang without restarting.
+
+Writer merge (`PlayerDataMerge.WriterMergeQuestLog`) differs from guest merge: between writers of the same player, the later `UtcTime` (truncated to UTC milliseconds) always wins `Mark` and `SuccessSequence`, even if the mark is lower; answers are unioned by `(UtcMillis, IsCorrect)`, sorted by time, and capped at `LOG_LIMIT`.
 
 In the Editor, the current PlayerPrefs data is shown in `Assets/Project/EditorCheckSaveLoad.asset` (`PrefsDataViewEditor`), which refreshes after every save.
 
@@ -44,27 +52,23 @@ In the Editor, the current PlayerPrefs data is shown in `Assets/Project/EditorCh
 
 On logout or a lost session, `Game` sends the player back to the Reboot scene.
 
+### Token handoff and standalone game sign-in
+
+Hosted games receive Chang's current Unity Authentication access token (`GameTokenProvider`, refreshed when under 5 minutes remain) only in the protocol `launch` and `auth.token` messages addressed to the game's exact origin, or in the URL fragment in `navigate` mode. Tokens are never placed in query strings or logs. Standalone games sign in with the same Unity Authentication project and Web client (`KruChaang Web`), resolving to the same Unity player id on the backend.
+
 ### Account deletion
 
-Profile → Log out → **Delete account** → confirm. Unity's `DeleteAccountAsync()` deletes only the Authentication account, not the
-Cloud Save data ([Unity docs: Delete accounts](https://docs.unity.com/en-us/authentication/delete-accounts), [Privacy and consent](https://docs.unity.com/en-us/authentication/privacy-and-consent/overview)),
+Profile → Log out → **Delete account** → confirm. Unity's `DeleteAccountAsync()` deletes only the Authentication account, not the backend data ([Unity docs: Delete accounts](https://docs.unity.com/en-us/authentication/delete-accounts), [Privacy and consent](https://docs.unity.com/en-us/authentication/privacy-and-consent/overview)),
 so the game removes the data itself, in this order:
 
-1. cloud: `LogInController.BeforeAccountDelete` → `ProfileService` → `UnityCloudDataProvider.EraseAllAsync`:
-   1. list every key of the player (`ListAllKeysAsync`);
-   2. overwrite each key with empty data, so that no content survives a failed delete: a fresh `ProfileData` for `ProfileData`, an empty
-      `ProgressData` for `{Language}_VocabularyProgressData` / `{Language}_SentencesProgressData`, an empty object for any other key;
-   3. try to delete the keys (`Player.DeleteAllAsync()`); a failure is only logged as a warning and the account is still deleted;
+1. backend: `LogInController.BeforeAccountDelete` → `ProfileService` → `BackendDataProvider.EraseAllAsync` calls `DELETE /v1/me` (removes profile, progress, game saves and entitlements for the token's environment);
 2. the account: `AuthenticationService.Instance.DeleteAccountAsync()`;
-3. the local copy: `LogInController.AccountDeleted` → `PrefsDataProvider.Clear()` and `DeletePendingGuestData()`.
+3. the local copy: `LogInController.AccountDeleted` → `PrefsDataProvider.Clear()` (also clears `PendingSyncKeys`) and `DeletePendingGuestData()`.
 
-If listing or overwriting fails (offline, service error), the error is shown and the account is not deleted; an overwrite sent in several
-parts (more than 20 keys) may already have emptied some keys. A player without keys skips the cloud step.
-
-Once the overwrite succeeded, `ProfileService.ResetPlayerData` resets the profile and progress in memory and clears the local copy at once.
+If `DELETE /v1/me` fails (offline, service error), the error is shown and the account is not deleted. Once it succeeds, `ProfileService.ResetPlayerData` resets the profile and progress in memory and clears the local copy at once.
 If the account deletion then fails, the error is shown, and when the account view is closed `AuthorizationService` reloads the game
 (`RequestAuthentication`: reboot, then the lobby load) and it shows the empty profile; nothing old is saved back.
-Only the current environment's Cloud Save data is erased. A guest's leftover anonymous account (after it switched to another account) can't be reached from the game;
+A guest's leftover anonymous account (after it switched to another account) can't be reached from the game;
 it is deleted on request in the Unity Dashboard (Player Management). The privacy policy's `#delete` section promises this behaviour.
 
 ## Guest upgrade (keep the guest progress)
@@ -95,8 +99,8 @@ Merge rules (`PlayerDataMerge`), the account data is the base and is never repla
   later and its mark is not lower; the answers of both are merged by time and cut to `LOG_LIMIT`;
 - profile: the account values stay, an empty name, `GenderType.No` and the default mascot are filled from the guest;
   the languages are the account ones;
-- the merged data is saved to the cloud (`UnityCloudDataProvider.SaveAllAsync`, which throws on errors, unlike the other saves),
-  the guest's local data is deleted, and the load takes the merged data from the cloud.
+- the merged data is saved to the backend (`BackendDataProvider.SaveAllAsync`, which throws on errors, unlike the other saves),
+  the guest's local data and `PendingSyncKeys` are deleted, and the load takes the merged data from the backend.
 
 The guest anonymous account is left as it is (it can't be deleted without signing in to it).
 

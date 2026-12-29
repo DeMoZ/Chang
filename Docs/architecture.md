@@ -5,11 +5,11 @@
 - **Zenject** for dependency injection.
 - **UniTask** for async code.
 - Two finite state machines (FSMs) built on the in-house `DMZ.FSM` library:
-  - `GameFSM` switches between the lobby and a lesson;
+  - `GameFSM` switches between the lobby, a lesson, and a minigame;
   - `PagesFSM` switches pages inside a lesson.
 - The UI follows a **Controller + View** pattern: the controller is a plain C# class, the View is a `MonoBehaviour` in the scene.
 
-All project scripts compile into `Assembly-CSharp`; the project has no `.asmdef` files of its own.
+Most project scripts compile into `Assembly-CSharp`; the game contracts live in `Assets/Project/Scripts/Game/Games/Contracts/Chang.Games.Contracts.asmdef`, and tests use their own `.asmdef` files under `Assets/Project/Tests/`.
 
 ## Startup and scenes
 
@@ -36,10 +36,10 @@ Installers live in `Scripts/Game/Installers/`. Every binding is `AsSingle`. Sign
 
 | Installer | Context | Binds |
 |---|---|---|
-| `ProjectInstaller` | ProjectContext (lives for the whole app) | `ErrorHandler`, `EditorRestartTrigger` (Editor only), `MainScreenBus`, `AddressablesAssetManager` (as `IResourcesManager`), `AddressablesDownloader`, `PlayerProfile`, `AuthorizationService`, `ProfileService`, `LocalizationService`, `LanguagesConfig`, `PopupManager` (found in the scene), LogIn MVC |
+| `ProjectInstaller` | ProjectContext (lives for the whole app) | `ErrorHandler`, `EditorRestartTrigger` (Editor only), `MainScreenBus`, `AddressablesAssetManager` (as `IResourcesManager`), `AddressablesDownloader`, `PlayerProfile`, `AuthorizationService`, `BackendClient`, `ProfileService` (uses `BackendDataProvider` and `PrefsDataProvider`), `LocalizationService`, `LanguagesConfig`, `PopupManager` (found in the scene), LogIn MVC |
 | `BootstrapInstaller` | Bootstrap | `Bootstrap` |
 | `RebootInstaller` | Reboot | `Reboot` |
-| `GameInstaller` | Game | `Game`, `GameFSM`, `GameBus`, `RepetitionService`, `RepetitionLessonBuilder`, `SectionSortService`, `WordPathHelper`, `ScreenManager`, `RepetitionConfig`, every View (as `[SerializeField]` scene references) and every screen controller |
+| `GameInstaller` | Game | `Game`, `GameFSM`, `GameBus`, `RepetitionService`, `RepetitionLessonBuilder`, `SectionSortService`, `WordPathHelper`, `ScreenManager`, `RepetitionConfig`, `GamesCatalogClient`, `GameTokenProvider`, `GameLaunchController`, every View (as `[SerializeField]` scene references) and every screen controller (including `GamesController`) |
 
 **FSM states are not bound in the container.** They are created with `new`, and their dependencies are injected by `DiContainer.Inject(state)` into `[Inject]` fields.
 
@@ -60,6 +60,8 @@ stateDiagram-v2
     [*] --> Lobby
     Lobby --> PlayPages: lesson chosen (GameBus.Lesson + GameType)
     PlayPages --> Lobby: lesson finished / exit
+    Lobby --> Minigame: game chosen (GameBus.MinigameId)
+    Minigame --> Lobby: exit / back / error (ReloadProgressAsync)
 ```
 
 - **`LobbyState`**:
@@ -72,6 +74,7 @@ stateDiagram-v2
   2. prepares sentence questions (`InitSentenceQuest`);
   3. preloads the lesson's images and sounds;
   4. subscribes to the overlay buttons (Check, Continue, Return, Hint) and drives `PagesFSM`.
+- **`MinigameState`** fetches the catalog (`GamesCatalogClient`) and runs `GameLaunchController`, returning to Lobby on the Games (or Profile) tab after `ProfileService.ReloadProgressAsync`.
 
 ### PagesFSM (`FSM/PagesFSM.cs`)
 
@@ -108,9 +111,10 @@ How questions are queued and how marks change is described in [learning-logic.md
 
 | Screen | Controller / View |
 |---|---|
-| Main screen with tabs (Vocabulary, Sentences, Repetition, Profile) | `LobbyController` / `MainUiView` |
+| Main screen with tabs (Vocabulary, Sentences, Repetition, Games, Profile) | `LobbyController` / `MainUiView` |
 | Word / sentence book | `VocabularyController` / `BookVocabularyView`, `SentencesController` / `BookSentencesView` |
 | Repetition | `RepetitionController` / `RepetitionView` |
+| Games | `GamesController` / `GamesView` |
 | Profile | `ProfileController` / `ProfileView` |
 | Mascot editor (over the profile) | `MascotEditorController` / `MascotEditorView` |
 | Lesson overlay (Check, Continue, Hint, Return) | `GameOverlayController` / `GameOverlayView` |

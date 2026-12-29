@@ -25,9 +25,11 @@ namespace Chang.Games
         private IGameSurface _surface;
         private GameBridge _bridge;
         private CancellationTokenSource _cts;
+        private CancellationTokenSource _closeCts;
         private Action<MainTabType> _onClosed;
         private bool _isLaunched;
         private bool _isMuted;
+        private bool _isClosing;
 
         [Inject]
         public GameLaunchController(PopupManager popupManager, ProfileService profileService, GameTokenProvider tokenProvider)
@@ -39,6 +41,8 @@ namespace Chang.Games
 
         public void Launch(GameCatalogEntry entry, Action<MainTabType> onClosed)
         {
+            _closeCts?.Cancel();
+            _isClosing = false;
             _onClosed = onClosed;
             _cts = new CancellationTokenSource();
             LaunchAsync(entry, _cts.Token).Forget();
@@ -46,6 +50,7 @@ namespace Chang.Games
 
         public void Cancel()
         {
+            _closeCts?.Cancel();
             Teardown();
         }
 
@@ -236,8 +241,56 @@ namespace Chang.Games
 
         private void Close(MainTabType tab, string errorMessage = null)
         {
+            if (_isClosing)
+                return;
+
+            _isClosing = true;
+            CloseAsync(tab, errorMessage).Forget();
+        }
+
+        private async UniTaskVoid CloseAsync(MainTabType tab, string errorMessage)
+        {
             Action<MainTabType> onClosed = _onClosed;
+            _closeCts?.Cancel();
+            var closeCts = new CancellationTokenSource();
+            _closeCts = closeCts;
+            CancellationToken closeCt = closeCts.Token;
             Teardown();
+
+            bool isCanceled = false;
+            try
+            {
+                if (_profileService != null)
+                {
+                    try
+                    {
+                        await _profileService.ReloadProgressAsync(closeCt);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        isCanceled = true;
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogWarning($"[{nameof(GameLaunchController)}] [{nameof(CloseAsync)}] ReloadProgress failed: {e.GetType().Name}");
+                    }
+                }
+
+                isCanceled |= closeCt.IsCancellationRequested || _closeCts != closeCts;
+            }
+            finally
+            {
+                if (_closeCts == closeCts)
+                {
+                    _closeCts = null;
+                    _isClosing = false;
+                }
+
+                closeCts.Dispose();
+            }
+
+            if (isCanceled)
+                return;
 
             if (errorMessage != null)
                 ShowError(errorMessage);

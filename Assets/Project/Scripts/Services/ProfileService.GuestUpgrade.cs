@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Chang.Profile;
@@ -23,31 +25,43 @@ namespace Chang.Services
             CancellationToken ct = _cts.Token;
             string guestId = PlayerId;
 
-            // the last answers may not be saved yet
             await SaveProgressAsync(ct);
 
-            StoredPlayerData cloud = await _unityCloudDataProvider.LoadAllAsync(ct);
             StoredPlayerData local = await LoadLocalDataAsync(guestId, ct);
+            var languages = new HashSet<Languages> { LearnLanguage };
+            languages.UnionWith(local.Vocabulary.Keys);
+            languages.UnionWith(local.Sentences.Keys);
 
+            StoredPlayerData cloud = await _backendDataProvider.LoadAllAsync(languages, ct);
             StoredPlayerData guest = new()
             {
                 Profile = SelectNewer(cloud.Profile, local.Profile, data => data.UtcTime) ?? _playerProfile.ProfileData,
             };
 
-            foreach (Languages language in Enum.GetValues(typeof(Languages)))
+            foreach (Languages language in languages)
             {
                 cloud.Vocabulary.TryGetValue(language, out var cloudVocabulary);
                 local.Vocabulary.TryGetValue(language, out var localVocabulary);
-                var vocabulary = SelectNewer(cloudVocabulary, localVocabulary, data => data.UtcTime);
-                if (vocabulary != null)
+                var vocabulary = PlayerDataMerge.WriterMergeProgress(
+                    cloudVocabulary,
+                    localVocabulary,
+                    _pendingSyncKeys.GetVocabulary(language),
+                    PlayerDataMerge.CloneVocabularyLog,
+                    out _);
+                if (vocabulary.Log.Count > 0)
                 {
                     guest.Vocabulary[language] = vocabulary;
                 }
 
                 cloud.Sentences.TryGetValue(language, out var cloudSentences);
                 local.Sentences.TryGetValue(language, out var localSentences);
-                var sentences = SelectNewer(cloudSentences, localSentences, data => data.UtcTime);
-                if (sentences != null)
+                var sentences = PlayerDataMerge.WriterMergeProgress(
+                    cloudSentences,
+                    localSentences,
+                    _pendingSyncKeys.GetSentences(language),
+                    PlayerDataMerge.CloneSentenceLog,
+                    out _);
+                if (sentences.Log.Count > 0)
                 {
                     guest.Sentences[language] = sentences;
                 }
@@ -65,7 +79,7 @@ namespace Chang.Services
         }
 
         /// <summary>
-        /// Merges the kept guest data into the signed-in account, saves it to the cloud and drops the local data of the guest.
+        /// Merges the kept guest data into the signed-in account, saves it to the backend and drops the local data of the guest.
         /// On errors the pending data stays and is merged on the next load.
         /// </summary>
         private async UniTask MergePendingGuestDataAsync(string playerId, CancellationToken ct)
@@ -76,7 +90,6 @@ namespace Chang.Services
                 return;
             }
 
-            // the app was closed before the sign-in to the account: the guest is still signed in
             if (pending.GuestPlayerId == playerId || pending.Data == null || pending.Data.IsEmpty)
             {
                 _prefsDataProvider.DeletePendingGuestData();
@@ -85,7 +98,8 @@ namespace Chang.Services
 
             try
             {
-                StoredPlayerData account = await _unityCloudDataProvider.LoadAllAsync(ct);
+                var guestLanguages = pending.Data.Vocabulary.Keys.Union(pending.Data.Sentences.Keys).Distinct().ToList();
+                StoredPlayerData account = await _backendDataProvider.LoadAllAsync(guestLanguages, ct);
                 StoredPlayerData merged = PlayerDataMerge.Merge(account, pending.Data);
 
                 DateTime now = DateTime.UtcNow;
@@ -101,9 +115,9 @@ namespace Chang.Services
                     progress.SetTime(now);
                 }
 
-                await _unityCloudDataProvider.SaveAllAsync(merged, ct);
+                await _backendDataProvider.SaveAllAsync(merged, ct);
 
-                // the local data is the guest's one, the load takes the merged data from the cloud
+                _pendingSyncKeys.Clear();
                 _prefsDataProvider.Clear();
                 _prefsDataProvider.DeletePendingGuestData();
                 Debug.Log($"MergePendingGuestDataAsync: the guest {pending.GuestPlayerId} data is merged into {playerId}");

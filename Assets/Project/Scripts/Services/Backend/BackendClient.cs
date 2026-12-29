@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Text;
+using System.Threading;
 using Chang.Resources;
 using Cysharp.Threading.Tasks;
 using Newtonsoft.Json;
@@ -41,24 +42,31 @@ namespace Chang.Services.Backend
 
         private readonly AuthorizationService _authorizationService;
 
+        protected BackendClient()
+        {
+        }
+
         [Inject]
         public BackendClient(AuthorizationService authorizationService)
         {
             _authorizationService = authorizationService;
         }
 
-        public UniTask<BackendResult<BackendMe>> GetMeAsync() => GetAsync<BackendMe>("/v1/me");
+        public UniTask<BackendResult<BackendMe>> GetMeAsync(CancellationToken ct = default) => GetAsync<BackendMe>("/v1/me", ct: ct);
 
-        public UniTask<BackendResult<T>> GetAsync<T>(string path, bool authorized = true) =>
-            SendAsync<T>(UnityWebRequest.kHttpVerbGET, path, null, authorized);
+        public UniTask<BackendResult<T>> GetAsync<T>(string path, bool authorized = true, CancellationToken ct = default) =>
+            SendAsync<T>(UnityWebRequest.kHttpVerbGET, path, null, authorized, ct);
 
-        public UniTask<BackendResult<T>> PutAsync<T>(string path, object body) => SendAsync<T>(UnityWebRequest.kHttpVerbPUT, path, body);
+        public UniTask<BackendResult<T>> PutAsync<T>(string path, object body, CancellationToken ct = default) =>
+            SendAsync<T>(UnityWebRequest.kHttpVerbPUT, path, body, ct: ct);
 
-        public UniTask<BackendResult<T>> PostAsync<T>(string path, object body) => SendAsync<T>(UnityWebRequest.kHttpVerbPOST, path, body);
+        public UniTask<BackendResult<T>> PostAsync<T>(string path, object body, CancellationToken ct = default) =>
+            SendAsync<T>(UnityWebRequest.kHttpVerbPOST, path, body, ct: ct);
 
-        public UniTask<BackendResult<T>> DeleteAsync<T>(string path) => SendAsync<T>(UnityWebRequest.kHttpVerbDELETE, path, null);
+        public UniTask<BackendResult<T>> DeleteAsync<T>(string path, CancellationToken ct = default) =>
+            SendAsync<T>(UnityWebRequest.kHttpVerbDELETE, path, null, ct: ct);
 
-        public async UniTask<BackendResult<T>> SendAsync<T>(string method, string path, object body, bool authorized = true)
+        public virtual async UniTask<BackendResult<T>> SendAsync<T>(string method, string path, object body, bool authorized = true, CancellationToken ct = default)
         {
             string url = $"{AppEnvironment.BackendUrl}{path}";
             byte[] payload = body != null ? Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(body)) : null;
@@ -88,7 +96,7 @@ namespace Chang.Services.Backend
 
                 try
                 {
-                    await request.SendWebRequest();
+                    await request.SendWebRequest().ToUniTask(cancellationToken: ct);
                 }
                 catch (UnityWebRequestException)
                 {
@@ -100,7 +108,7 @@ namespace Chang.Services.Backend
                 bool isRetryable = status == 429 || status >= 500;
                 if (isRetryable && attempt < MaxRetries)
                 {
-                    await UniTask.Delay(TimeSpan.FromSeconds(GetRetryDelay(request, attempt)), DelayType.Realtime);
+                    await UniTask.Delay(TimeSpan.FromSeconds(GetRetryDelay(request, attempt)), DelayType.Realtime, cancellationToken: ct);
                     continue;
                 }
 
