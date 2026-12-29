@@ -575,6 +575,206 @@ public class GamesContentPublishTests
         Assert.That(result.Error, Does.Contain(expectedError));
     }
 
+    [Test]
+    public void Promote_DownloadsCopiesVersionAndUploadsManifestWithoutSecretsInArgs()
+    {
+        string tokenPath = WriteToken(FakeAccountId, FakeBucket, FakeAccessKeyId, FakeSecretAccessKey);
+        var commands = new List<GamesContentPublish.RcloneCommand>();
+        string capturedUploadJson = null;
+        string capturedDownloadPath = null;
+        string capturedUploadPath = null;
+        var now = new DateTimeOffset(2026, 12, 29, 12, 0, 0, TimeSpan.Zero);
+
+        GamesContentPublish.Result result = GamesContentPublish.Promote(
+            "dev",
+            "production",
+            tokenPath,
+            runner: command =>
+            {
+                commands.Add(command);
+                if (commands.Count == 1)
+                {
+                    capturedDownloadPath = command.Arguments[2];
+                    File.WriteAllText(capturedDownloadPath, $"{{\"contentVersion\":\"{FakeVersion}\",\"publishedAt\":\"2026-12-26T00:00:00Z\"}}");
+                }
+                else if (commands.Count == 3)
+                {
+                    capturedUploadPath = command.Arguments[1];
+                    capturedUploadJson = File.ReadAllText(capturedUploadPath);
+                }
+
+                return new GamesContentPublish.RcloneResult { ExitCode = 0 };
+            },
+            rcloneLocator: () => "/fake/bin/rclone",
+            utcNow: () => now);
+
+        Assert.IsTrue(result.Success, result.Error);
+        Assert.AreEqual(FakeVersion, result.ContentVersion);
+        Assert.AreEqual("production", result.Environment);
+        Assert.AreEqual("2026-12-29T12:00:00Z", result.PublishedAt);
+        Assert.AreEqual(3, commands.Count);
+
+        CollectionAssert.AreEqual(
+            new[] { "copyto", $"changr2:{FakeBucket}/dev/manifest.json", capturedDownloadPath },
+            commands[0].Arguments);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "copy",
+                $"changr2:{FakeBucket}/dev/{FakeVersion}",
+                $"changr2:{FakeBucket}/production/{FakeVersion}",
+                "--ignore-existing",
+                "--header-upload",
+                $"Cache-Control: {GamesContentPublish.ImmutableCacheControl}",
+            },
+            commands[1].Arguments);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "copyto",
+                capturedUploadPath,
+                $"changr2:{FakeBucket}/production/manifest.json",
+                "--ignore-times",
+                "--header-upload",
+                $"Cache-Control: {GamesContentPublish.NoCacheControl}",
+            },
+            commands[2].Arguments);
+
+        foreach (GamesContentPublish.RcloneCommand cmd in commands)
+        {
+            foreach (string arg in cmd.Arguments)
+            {
+                if (arg == capturedDownloadPath || arg == capturedUploadPath)
+                {
+                    Assert.That(arg, Does.Not.Contain(FakeAccessKeyId));
+                    Assert.That(arg, Does.Not.Contain(FakeSecretAccessKey));
+                    Assert.That(arg, Does.Not.Contain(FakeAccountId).IgnoreCase);
+                }
+                else
+                {
+                    AssertNoSecretsOrLengths(arg);
+                }
+            }
+
+            Assert.AreEqual(FakeAccessKeyId, cmd.Environment["RCLONE_CONFIG_CHANGR2_ACCESS_KEY_ID"]);
+            Assert.AreEqual(FakeSecretAccessKey, cmd.Environment["RCLONE_CONFIG_CHANGR2_SECRET_ACCESS_KEY"]);
+        }
+
+        JObject uploaded = ParseRawObject(capturedUploadJson);
+        Assert.AreEqual(FakeVersion, uploaded["contentVersion"].Value<string>());
+        Assert.AreEqual("2026-12-29T12:00:00Z", uploaded["publishedAt"].Value<string>());
+        Assert.IsFalse(File.Exists(capturedDownloadPath));
+        Assert.IsFalse(File.Exists(capturedUploadPath));
+    }
+
+    [TestCase("", "production")]
+    [TestCase("dev", "")]
+    [TestCase("dev", "dev")]
+    [TestCase("../dev", "production")]
+    [TestCase("dev", "prod\n")]
+    public void Promote_InvalidEnvironments_FailsCleanly(string from, string to)
+    {
+        string tokenPath = WriteToken(FakeAccountId, FakeBucket, FakeAccessKeyId, FakeSecretAccessKey);
+        bool runnerCalled = false;
+
+        GamesContentPublish.Result result = GamesContentPublish.Promote(
+            from,
+            to,
+            tokenPath,
+            runner: _ =>
+            {
+                runnerCalled = true;
+                return new GamesContentPublish.RcloneResult { ExitCode = 0 };
+            },
+            rcloneLocator: () => "/fake/bin/rclone");
+
+        Assert.IsFalse(result.Success);
+        Assert.IsFalse(runnerCalled);
+        Assert.That(result.Error, Does.Contain("environments"));
+    }
+
+    [Test]
+    public void Promote_MissingTokenOrRclone_FailsCleanly()
+    {
+        string missingToken = Path.Combine(_folder, "missing.json");
+        GamesContentPublish.Result tokenResult = GamesContentPublish.Promote("dev", "production", missingToken, rcloneLocator: () => "/fake/bin/rclone");
+        Assert.IsFalse(tokenResult.Success);
+        Assert.That(tokenResult.Error, Does.Contain("not found"));
+
+        string tokenPath = WriteToken(FakeAccountId, FakeBucket, FakeAccessKeyId, FakeSecretAccessKey);
+        GamesContentPublish.Result rcloneResult = GamesContentPublish.Promote("dev", "production", tokenPath, rcloneLocator: () => null);
+        Assert.IsFalse(rcloneResult.Success);
+        Assert.That(rcloneResult.Error, Does.Contain("rclone"));
+    }
+
+    [TestCase("download", "download failed")]
+    [TestCase("copy", "promote copy failed")]
+    [TestCase("upload", "upload failed")]
+    public void Promote_RcloneStepFailure_RedactsSecretsAndStopsBeforeLaterSteps(string failAt, string expectedError)
+    {
+        string tokenPath = WriteToken(FakeAccountId, FakeBucket, FakeAccessKeyId, FakeSecretAccessKey);
+        int calls = 0;
+
+        GamesContentPublish.Result result = GamesContentPublish.Promote(
+            "dev",
+            "production",
+            tokenPath,
+            runner: command =>
+            {
+                calls++;
+                bool shouldFail = (failAt == "download" && calls == 1)
+                    || (failAt == "copy" && calls == 2)
+                    || (failAt == "upload" && calls == 3);
+                if (shouldFail)
+                {
+                    return new GamesContentPublish.RcloneResult
+                    {
+                        ExitCode = 3,
+                        Output = $"key={FakeAccessKeyId} secret={FakeSecretAccessKey} account={FakeAccountId}",
+                    };
+                }
+
+                if (calls == 1)
+                {
+                    File.WriteAllText(command.Arguments[2], $"{{\"contentVersion\":\"{FakeVersion}\"}}");
+                }
+
+                return new GamesContentPublish.RcloneResult { ExitCode = 0 };
+            },
+            rcloneLocator: () => "/fake/bin/rclone");
+
+        Assert.IsFalse(result.Success);
+        Assert.AreEqual(failAt == "download" ? 1 : failAt == "copy" ? 2 : 3, calls);
+        Assert.That(result.Error, Does.Contain(expectedError));
+        Assert.That(result.Error, Does.Contain("[REDACTED]"));
+        AssertNoSecretsOrLengths(result.Error);
+    }
+
+    [TestCase("{broken", "Invalid JSON")]
+    [TestCase("{}", "Missing contentVersion")]
+    [TestCase("{\"contentVersion\":\"INVALID\"}", "Invalid contentVersion")]
+    public void Promote_InvalidManifestContent_FailsWithoutCopying(string manifestJson, string expectedError)
+    {
+        string tokenPath = WriteToken(FakeAccountId, FakeBucket, FakeAccessKeyId, FakeSecretAccessKey);
+        int calls = 0;
+
+        GamesContentPublish.Result result = GamesContentPublish.Promote(
+            "dev",
+            "production",
+            tokenPath,
+            runner: command =>
+            {
+                calls++;
+                File.WriteAllText(command.Arguments[2], manifestJson);
+                return new GamesContentPublish.RcloneResult { ExitCode = 0 };
+            },
+            rcloneLocator: () => "/fake/bin/rclone");
+
+        Assert.IsFalse(result.Success);
+        Assert.AreEqual(1, calls);
+        Assert.That(result.Error, Does.Contain(expectedError));
+    }
+
     private string CreateExportDir(string directoryName, string baseVersion = null)
     {
         string dir = Path.Combine(_folder, directoryName);

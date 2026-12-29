@@ -113,6 +113,19 @@ Content is downloaded from **Unity Cloud Content Delivery**; the environment, bu
 - Remote bundles are named `<name>_<hash>.bundle` (Append Hash). They are built into the `CCDBuildData` folder (not in git) by **Build & Release** and stored only in CCD releases; see [Content builds](build-and-deploy.md#content-builds).
 - In the Editor, **Chang/Content/Addressables/Addressables Resources** selects the config with buttons that clear the bundle and catalog cache.
 
+## Games content export (Cloudflare R2)
+
+Minigames (such as Myth Army) read shared learning content from Cloudflare R2 at `https://content.kruchaang.win/<env>/` instead of Unity CCD:
+
+- `<env>/<contentVersion>/base.json` and copied media files at their Addressables paths (`Cache-Control: public, max-age=31536000, immutable`).
+- `<env>/manifest.json` (`{"contentVersion":"<12-hex>","publishedAt":"<UTC ISO-8601>"}`, `Cache-Control: no-cache`).
+
+Tools (`Assets/Project/Scripts/Editor/Content/`):
+
+- **Chang/Content/Export for games** (`GamesContentExport.cs`): reads the four book configs and localization CSVs (read-only), copies referenced media, computes the 12-hex `contentVersion` hash, and writes `Builds/GamesContent/<contentVersion>/`.
+- **Chang/Content/Publish games content to dev** (`GamesContentPublish.cs`): exports the current content, uploads `dev/<contentVersion>/` via `rclone` with `--ignore-existing` and `immutable` caching, then uploads `dev/manifest.json` with `no-cache`. Reads `accountId`, `bucket`, `accessKeyId` and `secretAccessKey` from `Assets/Project/Scripts/Utilities/ChangExternal/r2_content_token.json` and passes credentials to `rclone` only via process environment variables.
+- **Chang/Content/Promote dev to production (live)** (`ContentRelease.cs`): validates `r2_content_token.json` and `rclone`, downloads `dev/manifest.json` and copies R2 `dev/<contentVersion>/` to `production/<contentVersion>/` (`--ignore-existing`, `immutable`, preserving older version folders), promotes the CCD release and moves the CCD production `live` badge with a fresh token, and then updates `production/manifest.json` (`no-cache`).
+
 ## Editor menus
 
 | Menu | Purpose |
@@ -122,3 +135,7 @@ Content is downloaded from **Unity Cloud Content Delivery**; the environment, bu
 | Chang/Utilities/Word Sounds (Siri) | Voice the word sounds (male/female, normal/slow/syllables) with the macOS Siri voices |
 | Chang/Utilities/Localization/Create Sheet View | Create a localization CSV viewer asset |
 | Chang/Content/Addressables/Addressables Resources | Cache, catalogs, empty label check |
+| Chang/Content/Export for games | Export `base.json` and media to `Builds/GamesContent/<contentVersion>/` |
+| Chang/Content/Publish games content to dev | Upload the exported games content and `dev/manifest.json` to R2 |
+| Chang/Content/Build & Release to dev | Build Addressables and release to CCD `dev` (`live` badge) |
+| Chang/Content/Promote dev to production (live) | Promote CCD `dev` release and R2 games content to `production` (`live` badge) |

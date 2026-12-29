@@ -69,27 +69,38 @@ Tasks marked **(owner)** are Roman's steps (accounts, purchases, dashboards); th
 
 ## 7. Learning-rules vectors
 
-- [ ] 7.1 **(platform)** Vectors and schema (design.md D8) released as tag `vectors-v1.0.0`, with the backend's writer merge passing them. Verify: the tag exists and the platform CI is green on it.
-- [ ] 7.2 Add `Tools/LearningVectors/fetch.sh <tag>` (downloads into `Assets/Project/Tests/Editor/LearningVectors/`, writes `VERSION`) and fetch `vectors-v1.0.0`. Verify: the files and `VERSION` are present and committed.
+- [x] 7.1 **(platform)** Vectors and schema (design.md D8) released as tag `vectors-v1.0.0`, with the backend's writer merge passing them. Verify: the tag exists and the platform CI is green on it.
+  - Done: verified `DeMoZ/KruChaangPlatform` tag `vectors-v1.0.0` (`e1796a6ba130c9e60ee500920d0b146e93e9e410`) with green CI.
+- [x] 7.2 Add `Tools/LearningVectors/fetch.sh <tag>` (downloads into `Assets/Project/Tests/Editor/LearningVectors/`, writes `VERSION`) and fetch `vectors-v1.0.0`. Verify: the files and `VERSION` are present and committed.
+  - Done: added `Tools/LearningVectors/fetch.sh` and fetched all 7 files plus `VERSION` (`vectors-v1.0.0`) into `Assets/Project/Tests/Editor/LearningVectors/`.
 - [ ] 7.3 NUnit tests in `Assets/Project/Tests/Editor/` running every case of `mark-update`, `log-append`, `writer-merge`, `guest-merge`, `sentence-hidden-words`, `sentence-check` against Chang's code; where a rule is buried in a state class, pull it into a static method in the same file without changing behaviour. Verify: all cases pass in the Test Runner; a lesson on dev still behaves as before (one word lesson and one sentence lesson played by hand).
-- [ ] 7.4 Update `Docs/learning-logic.md`: the vectors are the reference, how to update the pinned tag. Verify: the doc names the fetch script and the tag file.
+  - In progress: extracted `PagesState.ShouldIncrementMark`, `PagesState.GetHiddenWordIndices`, `SentenceSelectWordState.CheckSentence`; normalized UTC ms in `LogUnit` and `PlayerDataMerge`; `LearningVectorsTests` (strict UTC/ms checks, regex `VERSION` check) passing and 2-round review clean; manual word + sentence lesson check on dev pending.
+- [x] 7.4 Update `Docs/learning-logic.md`: the vectors are the reference, how to update the pinned tag. Verify: the doc names the fetch script and the tag file.
+  - Done: added "Shared test vectors" section in `Docs/learning-logic.md` naming `Tools/LearningVectors/fetch.sh` and `Assets/Project/Tests/Editor/LearningVectors/VERSION`.
 
 ## 8. Account deletion through the backend
 
 - [ ] 8.1 Replace the Cloud Save erase in the deletion path with `DELETE /v1/me` before `DeleteAccountAsync`, keeping the failure handling (spec `player-account-deletion`). Verify on dev: a Google account and a guest each delete themselves and `GET /v1/me/progress/Thai` with a new token for a new player shows nothing old; with the network off the account survives and the error shows.
+  - In progress: `ProfileService` deletion hook already calls `BackendDataProvider.EraseAllAsync` (`DELETE /v1/me`) before `DeleteAccountAsync` (covered by `PlayerDataSyncTests`, committed `8cb0c0d7`); live dev Google/guest/offline deletion checks pending.
 - [ ] 8.2 Update the privacy policy page (`WebGLTemplates/ChangPWA/privacy/index.html`): data stored on KruChaang's own server (host provider, region), Cloudflare R2 for content, games reading the same account, effective date; keep the page rules of the `privacy-policy` spec. Verify: the page builds unchanged by Unity's template preprocessor (built file identical to the source) and lists the new processors.
+  - In progress: updated `Assets/WebGLTemplates/ChangPWA/privacy/index.html` (Google Cloud `us-central1`, Cloudflare R2 content & nightly backups, minigames, `DELETE /v1/me`, effective date 29 December 2026; 2-round review clean); built-file byte equality check pending next WebGL build.
 - [ ] 8.3 **(owner)** Unity Dashboard: clear the leftover Cloud Save data of `dev` and `staging` (Player Management). Verify: Cloud Save shows no player data in those environments.
 
 ## 9. Purchases and sign-in requests from games
 
 - [ ] 9.1 **(platform)** Entitlement ledger, `GET /v1/me/entitlements`, dev grant and revoke on dev only (spec `entitlements`). Verify: on `dev-api` the grant lists `mytharmy.full`; the same path on production returns 404.
+  - In progress: production `POST https://api.kruchaang.win/v1/me/entitlements/dev-grant` verified `404`; dev-token grant check on `dev-api.kruchaang.win` pending.
 - [ ] 9.2 Add `GamePurchaseRouter`: guest → `signin-needed`; `dev` env → dev grant → `success`; otherwise `not-available`. EditMode tests for the three branches with a fake backend. Verify: tests pass; on dev a signed-in tester buys inside Myth Army and the game unlocks.
+  - In progress: added `GamePurchaseRouter` (bound in `GameInstaller`, wired in `GameLaunchController`) and `GamePurchaseRouterTests` (passing, 2-round review clean); live dev Myth Army purchase check pending.
 - [ ] 9.3 Handle `signin.request`: close the game, open the Profile tab with the guest card (port the explicit guest flag of `LobbyController.ReturnToTab` from `origin/army-quiz-minigame`). Verify: a dev guest tapping buy in Myth Army ends on the guest card.
+  - In progress: added `GameBus.OpenGuestSignIn` and `LobbyController.ReturnToTab(tab, openGuestSignIn)` wired through `GameLaunchController`, `MinigameState`, and `LobbyState` (2-round review clean); live dev guest check pending.
 
 ## 10. Content promotion with Chang's content
 
 - [ ] 10.1 Make **Chang/Content/Promote dev to production (live)** (matching the #154 `content-release` flow; no staging promotion menu while staging is out of the release flow) also copy the R2 manifest (and version folder) from `dev/` to `production/`; failures stop the menu with a clear error. Verify: after promoting on a test version, `production/manifest.json` names the dev version and the old version folder still exists.
-- [ ] 10.2 Update `Docs/content-pipeline.md` (export for games, R2 layout, versions) and `Docs/build-and-deploy.md` (backend and content URLs per environment, release flow including the games content, the Android WebView plugin, Pages project `mytharmy`). Verify: every menu item named exists in code (grep).
+  - In progress: split `GamesContentPublish` into `StagePromoteVersion` and `PublishPromotedManifest` (plus `Promote`), wired into `ContentRelease.Promote` with `_isPromoting` guard, fresh token refresh, and IO error handling; covered by `GamesContentPublishTests` (2-round review clean); live promotion check pending.
+- [x] 10.2 Update `Docs/content-pipeline.md` (export for games, R2 layout, versions) and `Docs/build-and-deploy.md` (backend and content URLs per environment, release flow including the games content, the Android WebView plugin, Pages project `mytharmy`). Verify: every menu item named exists in code (grep).
+  - Done: updated `Docs/content-pipeline.md` and `Docs/build-and-deploy.md` (incl. `StagePromoteVersion` → CCD `promote`/`AssignBadge` → `PublishPromotedManifest` order); all documented menu items verified via grep against `[MenuItem(` declarations.
 
 ## 11. Platform, SDK and game to production
 

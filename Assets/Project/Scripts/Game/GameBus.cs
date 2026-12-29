@@ -18,6 +18,7 @@ namespace Chang
         public string MinigameId { get; set; }
         public bool ReopenMinigame { get; set; }
         public MainTabType LobbyTab { get; set; }
+        public bool OpenGuestSignIn { get; set; }
 
         public void SetVocabularyBook(VocabularyBook book)
         {

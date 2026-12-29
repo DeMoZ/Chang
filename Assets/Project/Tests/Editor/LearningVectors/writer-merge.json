@@ -1,0 +1,312 @@
+{
+  "rule": "writer-merge",
+  "version": 1,
+  "source": {
+    "repo": "DeMoZ/Chang",
+    "commit": "54cfdfbd5efd4696cf7f39e0a97b2574a7c688ab",
+    "files": [
+      "Assets/Project/Scripts/ProjectConstants.cs",
+      "Assets/Project/Scripts/Profile/VocabularyQuestLog.cs",
+      "Assets/Project/Scripts/Profile/SentenceQuestLog.cs",
+      "Assets/Project/Scripts/Profile/PlayerDataMerge.cs"
+    ]
+  },
+  "cases": [
+    {
+      "name": "incoming_later_wins_higher_mark",
+      "input": {
+        "stored": {
+          "mark": 3,
+          "successSequence": 2,
+          "utcTime": "2026-01-02T10:00:00.000Z",
+          "answers": [
+            { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true }
+          ]
+        },
+        "incoming": {
+          "mark": 4,
+          "successSequence": 3,
+          "utcTime": "2026-01-02T10:05:00.000Z",
+          "answers": [
+            { "utcTime": "2026-01-02T10:05:00.000Z", "isCorrect": true }
+          ]
+        }
+      },
+      "expected": {
+        "mark": 4,
+        "successSequence": 3,
+        "utcTime": "2026-01-02T10:05:00.000Z",
+        "answers": [
+          { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true },
+          { "utcTime": "2026-01-02T10:05:00.000Z", "isCorrect": true }
+        ]
+      }
+    },
+    {
+      "name": "incoming_later_wins_even_with_lower_mark",
+      "description": "Unlike guest merge, writer merge always lets the later answer replace mark and successSequence.",
+      "input": {
+        "stored": {
+          "mark": 6,
+          "successSequence": 5,
+          "utcTime": "2026-01-02T10:00:00.000Z",
+          "answers": [
+            { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true }
+          ]
+        },
+        "incoming": {
+          "mark": 3,
+          "successSequence": 0,
+          "utcTime": "2026-01-02T10:01:00.000Z",
+          "answers": [
+            { "utcTime": "2026-01-02T10:01:00.000Z", "isCorrect": false }
+          ]
+        }
+      },
+      "expected": {
+        "mark": 3,
+        "successSequence": 0,
+        "utcTime": "2026-01-02T10:01:00.000Z",
+        "answers": [
+          { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true },
+          { "utcTime": "2026-01-02T10:01:00.000Z", "isCorrect": false }
+        ]
+      }
+    },
+    {
+      "name": "older_incoming_keeps_stored_mark_and_adds_missing_answers",
+      "input": {
+        "stored": {
+          "mark": 5,
+          "successSequence": 4,
+          "utcTime": "2026-01-02T10:10:00.000Z",
+          "answers": [
+            { "utcTime": "2026-01-02T10:10:00.000Z", "isCorrect": true }
+          ]
+        },
+        "incoming": {
+          "mark": 2,
+          "successSequence": 1,
+          "utcTime": "2026-01-02T10:02:00.000Z",
+          "answers": [
+            { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": false },
+            { "utcTime": "2026-01-02T10:02:00.000Z", "isCorrect": true }
+          ]
+        }
+      },
+      "expected": {
+        "mark": 5,
+        "successSequence": 4,
+        "utcTime": "2026-01-02T10:10:00.000Z",
+        "answers": [
+          { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": false },
+          { "utcTime": "2026-01-02T10:02:00.000Z", "isCorrect": true },
+          { "utcTime": "2026-01-02T10:10:00.000Z", "isCorrect": true }
+        ]
+      }
+    },
+    {
+      "name": "equal_times_keep_stored",
+      "input": {
+        "stored": {
+          "mark": 4,
+          "successSequence": 2,
+          "utcTime": "2026-01-02T10:00:00.500Z",
+          "answers": [
+            { "utcTime": "2026-01-02T10:00:00.500Z", "isCorrect": true }
+          ]
+        },
+        "incoming": {
+          "mark": 7,
+          "successSequence": 6,
+          "utcTime": "2026-01-02T10:00:00.500Z",
+          "answers": [
+            { "utcTime": "2026-01-02T10:00:00.500Z", "isCorrect": true }
+          ]
+        }
+      },
+      "expected": {
+        "mark": 4,
+        "successSequence": 2,
+        "utcTime": "2026-01-02T10:00:00.500Z",
+        "answers": [
+          { "utcTime": "2026-01-02T10:00:00.500Z", "isCorrect": true }
+        ]
+      }
+    },
+    {
+      "name": "retry_is_idempotent",
+      "input": {
+        "stored": {
+          "mark": 4,
+          "successSequence": 3,
+          "utcTime": "2026-01-02T10:05:00.123Z",
+          "answers": [
+            { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": false },
+            { "utcTime": "2026-01-02T10:05:00.123Z", "isCorrect": true }
+          ]
+        },
+        "incoming": {
+          "mark": 4,
+          "successSequence": 3,
+          "utcTime": "2026-01-02T10:05:00.123Z",
+          "answers": [
+            { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": false },
+            { "utcTime": "2026-01-02T10:05:00.123Z", "isCorrect": true }
+          ]
+        }
+      },
+      "expected": {
+        "mark": 4,
+        "successSequence": 3,
+        "utcTime": "2026-01-02T10:05:00.123Z",
+        "answers": [
+          { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": false },
+          { "utcTime": "2026-01-02T10:05:00.123Z", "isCorrect": true }
+        ]
+      }
+    },
+    {
+      "name": "duplicate_answers_and_same_time_different_result",
+      "input": {
+        "stored": {
+          "mark": 4,
+          "successSequence": 2,
+          "utcTime": "2026-01-02T10:02:00.000Z",
+          "answers": [
+            { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true },
+            { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true }
+          ]
+        },
+        "incoming": {
+          "mark": 5,
+          "successSequence": 3,
+          "utcTime": "2026-01-02T10:03:00.000Z",
+          "answers": [
+            { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true },
+            { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": false },
+            { "utcTime": "2026-01-02T10:03:00.000Z", "isCorrect": true }
+          ]
+        }
+      },
+      "expected": {
+        "mark": 5,
+        "successSequence": 3,
+        "utcTime": "2026-01-02T10:03:00.000Z",
+        "answers": [
+          { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true },
+          { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": false },
+          { "utcTime": "2026-01-02T10:03:00.000Z", "isCorrect": true }
+        ]
+      }
+    },
+    {
+      "name": "union_over_ten_keeps_last_ten",
+      "input": {
+        "stored": {
+          "mark": 5,
+          "successSequence": 2,
+          "utcTime": "2026-01-02T10:00:08.000Z",
+          "answers": [
+            { "utcTime": "2026-01-02T10:00:01.000Z", "isCorrect": false },
+            { "utcTime": "2026-01-02T10:00:03.000Z", "isCorrect": true },
+            { "utcTime": "2026-01-02T10:00:05.000Z", "isCorrect": false },
+            { "utcTime": "2026-01-02T10:00:07.000Z", "isCorrect": true },
+            { "utcTime": "2026-01-02T10:00:08.000Z", "isCorrect": true },
+            { "utcTime": "2026-01-02T10:00:10.000Z", "isCorrect": false },
+            { "utcTime": "2026-01-02T10:00:12.000Z", "isCorrect": true }
+          ]
+        },
+        "incoming": {
+          "mark": 6,
+          "successSequence": 3,
+          "utcTime": "2026-01-02T10:00:13.000Z",
+          "answers": [
+            { "utcTime": "2026-01-02T10:00:02.000Z", "isCorrect": true },
+            { "utcTime": "2026-01-02T10:00:04.000Z", "isCorrect": false },
+            { "utcTime": "2026-01-02T10:00:06.000Z", "isCorrect": true },
+            { "utcTime": "2026-01-02T10:00:09.000Z", "isCorrect": true },
+            { "utcTime": "2026-01-02T10:00:11.000Z", "isCorrect": true },
+            { "utcTime": "2026-01-02T10:00:13.000Z", "isCorrect": true }
+          ]
+        }
+      },
+      "expected": {
+        "mark": 6,
+        "successSequence": 3,
+        "utcTime": "2026-01-02T10:00:13.000Z",
+        "answers": [
+          { "utcTime": "2026-01-02T10:00:04.000Z", "isCorrect": false },
+          { "utcTime": "2026-01-02T10:00:05.000Z", "isCorrect": false },
+          { "utcTime": "2026-01-02T10:00:06.000Z", "isCorrect": true },
+          { "utcTime": "2026-01-02T10:00:07.000Z", "isCorrect": true },
+          { "utcTime": "2026-01-02T10:00:08.000Z", "isCorrect": true },
+          { "utcTime": "2026-01-02T10:00:09.000Z", "isCorrect": true },
+          { "utcTime": "2026-01-02T10:00:10.000Z", "isCorrect": false },
+          { "utcTime": "2026-01-02T10:00:11.000Z", "isCorrect": true },
+          { "utcTime": "2026-01-02T10:00:12.000Z", "isCorrect": true },
+          { "utcTime": "2026-01-02T10:00:13.000Z", "isCorrect": true }
+        ]
+      }
+    },
+    {
+      "name": "millisecond_truncation_treats_submillis_as_equal",
+      "input": {
+        "stored": {
+          "mark": 4,
+          "successSequence": 2,
+          "utcTime": "2026-01-02T03:04:05.678Z",
+          "answers": [
+            { "utcTime": "2026-01-02T03:04:05.678Z", "isCorrect": true }
+          ]
+        },
+        "incoming": {
+          "mark": 8,
+          "successSequence": 7,
+          "utcTime": "2026-01-02T03:04:05.678912Z",
+          "answers": [
+            { "utcTime": "2026-01-02T03:04:05.678912Z", "isCorrect": true }
+          ]
+        }
+      },
+      "expected": {
+        "mark": 4,
+        "successSequence": 2,
+        "utcTime": "2026-01-02T03:04:05.678Z",
+        "answers": [
+          { "utcTime": "2026-01-02T03:04:05.678Z", "isCorrect": true }
+        ]
+      }
+    },
+    {
+      "name": "millisecond_truncation_and_timezone_normalization",
+      "input": {
+        "stored": {
+          "mark": 2,
+          "successSequence": 1,
+          "utcTime": "2026-01-02T03:04:05.678999Z",
+          "answers": [
+            { "utcTime": "2026-01-02T03:04:05.678999Z", "isCorrect": true }
+          ]
+        },
+        "incoming": {
+          "mark": 3,
+          "successSequence": 2,
+          "utcTime": "2026-01-02T05:04:05.679123+02:00",
+          "answers": [
+            { "utcTime": "2026-01-02T05:04:05.679123+02:00", "isCorrect": true }
+          ]
+        }
+      },
+      "expected": {
+        "mark": 3,
+        "successSequence": 2,
+        "utcTime": "2026-01-02T03:04:05.679Z",
+        "answers": [
+          { "utcTime": "2026-01-02T03:04:05.678Z", "isCorrect": true },
+          { "utcTime": "2026-01-02T03:04:05.679Z", "isCorrect": true }
+        ]
+      }
+    }
+  ]
+}

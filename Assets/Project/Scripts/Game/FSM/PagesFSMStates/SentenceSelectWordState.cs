@@ -279,27 +279,42 @@ namespace Chang.FSM
             return _pagesContentProvider.GetCachedAsset<AudioClip>(path);
         }
 
-        private SentenceSelectWordStateResult GetResult()
+        public static bool CheckSentence(
+            IReadOnlyList<Word> expected,
+            IReadOnlyList<Word> placed,
+            out List<Word> wrongWords,
+            out string expectedText,
+            out string placedText)
         {
-            string compare = string.Join("", _questionData.CompareSequence.Select(pData => pData.Word.LearnWord));
-            string display = string.Join("", _questionData.DisplaySequence.Select(pData => pData.Word.LearnWord));
-            bool isCorrect = string.Equals(compare, display);
-            bool isHintUsed = Bus.OnHintUsed.Value;
+            expectedText = string.Join("", expected.Select(w => w.LearnWord));
+            placedText = string.Join("", placed.Select(w => w.LearnWord));
+            bool isCorrect = string.Equals(expectedText, placedText);
 
-            List<WordResult> inCorrectWords = new();
-
-            for (int i = 0; i < _questionData.DisplaySequence.Count && i < _questionData.CompareSequence.Count; i++)
+            wrongWords = new List<Word>();
+            int count = Math.Min(expected.Count, placed.Count);
+            for (int i = 0; i < count; i++)
             {
-                Word compareWord = _questionData.CompareSequence[i].Word;
-                Word displayWord = _questionData.DisplaySequence[i].Word;
-
                 // compare by spelling, a different word with the same spelling is not a mistake
-                if (!string.Equals(compareWord.LearnWord, displayWord.LearnWord))
+                if (!string.Equals(expected[i].LearnWord, placed[i].LearnWord))
                 {
-                    inCorrectWords.Add(new WordResult(compareWord, false, isHintUsed));
-                    inCorrectWords.Add(new WordResult(displayWord, false, isHintUsed));
+                    wrongWords.Add(expected[i]);
+                    wrongWords.Add(placed[i]);
                 }
             }
+
+            return isCorrect;
+        }
+
+        private SentenceSelectWordStateResult GetResult()
+        {
+            List<Word> expected = _questionData.CompareSequence.Select(pData => pData.Word).ToList();
+            List<Word> placed = _questionData.DisplaySequence.Select(pData => pData.Word).ToList();
+            bool isCorrect = CheckSentence(expected, placed, out List<Word> wrongWords, out string compare, out string display);
+            bool isHintUsed = Bus.OnHintUsed.Value;
+
+            List<WordResult> inCorrectWords = wrongWords
+                .Select(word => new WordResult(word, false, isHintUsed))
+                .ToList();
 
             object[] info = { compare, isHintUsed, inCorrectWords };
 

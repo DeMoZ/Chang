@@ -13,7 +13,7 @@ namespace Chang.Profile
 
         public LogUnit(DateTime utcTime, bool isCorrect, bool needIncrement)
         {
-            UtcTime = utcTime;
+            UtcTime = PlayerDataMerge.UtcMillis(utcTime);
             IsCorrect = isCorrect;
             NeedIncrementMark = needIncrement;
         }

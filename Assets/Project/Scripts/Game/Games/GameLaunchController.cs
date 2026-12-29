@@ -20,26 +20,32 @@ namespace Chang.Games
         private readonly PopupManager _popupManager;
         private readonly ProfileService _profileService;
         private readonly GameTokenProvider _tokenProvider;
+        private readonly GamePurchaseRouter _purchaseRouter;
         private readonly HostPause _hostPause = new();
 
         private IGameSurface _surface;
         private GameBridge _bridge;
         private CancellationTokenSource _cts;
         private CancellationTokenSource _closeCts;
-        private Action<MainTabType> _onClosed;
+        private Action<MainTabType, bool> _onClosed;
         private bool _isLaunched;
         private bool _isMuted;
         private bool _isClosing;
 
         [Inject]
-        public GameLaunchController(PopupManager popupManager, ProfileService profileService, GameTokenProvider tokenProvider)
+        public GameLaunchController(
+            PopupManager popupManager,
+            ProfileService profileService,
+            GameTokenProvider tokenProvider,
+            GamePurchaseRouter purchaseRouter)
         {
             _popupManager = popupManager;
             _profileService = profileService;
             _tokenProvider = tokenProvider;
+            _purchaseRouter = purchaseRouter;
         }
 
-        public void Launch(GameCatalogEntry entry, Action<MainTabType> onClosed)
+        public void Launch(GameCatalogEntry entry, Action<MainTabType, bool> onClosed)
         {
             _closeCts?.Cancel();
             _isClosing = false;
@@ -203,10 +209,36 @@ namespace Chang.Games
 
         private void OnPurchaseRequested(string requestId, string productId)
         {
-            _bridge?.SendPurchaseResult(requestId, PurchaseResults.NotAvailable);
+            HandlePurchaseAsync(requestId, productId, _cts != null ? _cts.Token : CancellationToken.None).Forget();
         }
 
-        private void OnSigninRequested() => Close(MainTabType.Profile);
+        private async UniTaskVoid HandlePurchaseAsync(string requestId, string productId, CancellationToken ct)
+        {
+            GameBridge bridge = _bridge;
+            string outcome;
+            try
+            {
+                outcome = _purchaseRouter != null
+                    ? await _purchaseRouter.PurchaseAsync(productId, ct)
+                    : PurchaseResults.Failed;
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[{nameof(GameLaunchController)}] [{nameof(HandlePurchaseAsync)}] Purchase failed: {e.GetType().Name}");
+                outcome = PurchaseResults.Failed;
+            }
+
+            if (ct.IsCancellationRequested || _bridge != bridge || bridge == null)
+                return;
+
+            bridge.SendPurchaseResult(requestId, outcome);
+        }
+
+        private void OnSigninRequested() => Close(MainTabType.Profile, openGuestSignIn: true);
 
         private void OnExitRequested(ExitPayload payload) => Close(MainTabType.Games);
 
@@ -239,18 +271,18 @@ namespace Chang.Games
                 _bridge.SendPause();
         }
 
-        private void Close(MainTabType tab, string errorMessage = null)
+        private void Close(MainTabType tab, string errorMessage = null, bool openGuestSignIn = false)
         {
             if (_isClosing)
                 return;
 
             _isClosing = true;
-            CloseAsync(tab, errorMessage).Forget();
+            CloseAsync(tab, errorMessage, openGuestSignIn).Forget();
         }
 
-        private async UniTaskVoid CloseAsync(MainTabType tab, string errorMessage)
+        private async UniTaskVoid CloseAsync(MainTabType tab, string errorMessage, bool openGuestSignIn)
         {
-            Action<MainTabType> onClosed = _onClosed;
+            Action<MainTabType, bool> onClosed = _onClosed;
             _closeCts?.Cancel();
             var closeCts = new CancellationTokenSource();
             _closeCts = closeCts;
@@ -295,7 +327,7 @@ namespace Chang.Games
             if (errorMessage != null)
                 ShowError(errorMessage);
 
-            onClosed?.Invoke(tab);
+            onClosed?.Invoke(tab, openGuestSignIn);
         }
 
         private void Teardown()

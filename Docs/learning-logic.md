@@ -109,3 +109,19 @@ The Repetition tab shows the 30 most recently played items.
 Each book section has an "S" button. It collects the word or sentence keys from the section's lessons, looks up their marks in the progress log, and redistributes the keys across the same lessons ordered by mark, highest first. Lesson sizes stay the same.
 
 Code: `SectionSortService`. The result is kept in `PlayerProfile.Reordered*Sections` in memory only and is not saved.
+
+## Shared test vectors
+
+The deterministic learning rules (`mark-update`, `log-append`, `writer-merge`, `guest-merge`, `sentence-hidden-words`, and `sentence-check`) are specified by versioned JSON test vectors in `DeMoZ/KruChaangPlatform` under `vectors/`. Chang, the games SDK, and the platform backend all validate against those vectors.
+
+- Pinned tag: `Assets/Project/Tests/Editor/LearningVectors/VERSION` (currently `vectors-v1.0.0`).
+- Test fixtures: `Assets/Project/Tests/Editor/LearningVectors/*.json` (including `vectors.schema.json`).
+- Test suite: `Assets/Project/Tests/Editor/LearningVectorsTests.cs` runs every case against Chang's code (`PagesState.ShouldIncrementMark`, `PagesState.GetHiddenWordIndices`, `SentenceSelectWordState.CheckSentence`, `VocabularyQuestLog.AddLog`, `SentenceQuestLog.AddLog`, `LogUnit`, `PlayerDataMerge.WriterMergeQuestLog`, and `PlayerDataMerge.MergeProgress`).
+
+To update the pinned tag after a new `vectors-vX.Y.Z` release in `DeMoZ/KruChaangPlatform`:
+
+```bash
+./Tools/LearningVectors/fetch.sh vectors-vX.Y.Z
+```
+
+Then run the EditMode tests (`LearningVectorsTests`) and commit the updated files in `Assets/Project/Tests/Editor/LearningVectors/` together with any required rule change.

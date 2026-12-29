@@ -30,18 +30,21 @@
 
 Issue [#83](https://github.com/DeMoZ/Chang/issues/83). Three tiers; a build is **promoted**, not rebuilt, between them.
 
-| Env | Purpose | Web address (Cloudflare Pages) | Unity Cloud environment / CCD badge | Access |
-|---|---|---|---|---|
-| dev | development, Editor, any commit, may be broken | `dev.kruchaang.win` | `dev` / `live` | private (Cloudflare Access) |
-| prod | what players see | `kruchaang.win` | `production` / `live` | public |
+| Env | Purpose | Web address (Cloudflare Pages) | Backend API | Games content (R2) | Unity Cloud environment / CCD badge | Access |
+|---|---|---|---|---|---|---|
+| dev | development, Editor, any commit, may be broken | `dev.kruchaang.win` | `https://dev-api.kruchaang.win` | `https://content.kruchaang.win/dev/` | `dev` / `live` | private (Cloudflare Access) |
+| staging | reserved (not used in release flow) | `staging.kruchaang.win` | `https://api.kruchaang.win` | `https://content.kruchaang.win/staging/` | `staging` / `live` | private (Cloudflare Access) |
+| prod | what players see | `kruchaang.win` | `https://api.kruchaang.win` | `https://content.kruchaang.win/production/` | `production` / `live` | public |
 
 Staging (`staging.kruchaang.win`, CCD `staging`, badge `live` in code) exists in code and CCD but is not used in the release flow for now: it is not deployed and is left as is.
 
-The domain `kruchaang.win`, Pages and Access are in the Cloudflare account demozbox@gmail.com. Production hosts are listed in `ProductionHosts` in `AppEnvironment.cs`.
+Minigame sites live on their own Cloudflare Pages projects (for Myth Army: project `mytharmy`, branch `dev` → `https://dev-mytharmy.kruchaang.win` and branch `main` → `https://mytharmy.kruchaang.win`).
+
+The domain `kruchaang.win`, Pages, R2 and Access are in the Cloudflare account demozbox@gmail.com. Production hosts are listed in `ProductionHosts` in `AppEnvironment.cs`.
 
 ### Unity Cloud terms
 
-- **Environment** (`dev`, `staging`, `production`): a separate copy of the project's Unity Gaming Services data: CCD content, Cloud Save data, Remote Config. Player accounts (Authentication) are shared by all environments of the project; the data saved for a player is per environment.
+- **Environment** (`dev`, `staging`, `production`): a separate copy of the project's Unity Gaming Services data (CCD content, Remote Config) and the corresponding KruChaang backend stack (`dev` vs `production`). Player accounts (Authentication) are shared by all environments of the project; player data on the backend is stored per environment.
 - **Bucket**: a folder of content files in CCD inside one environment, one per platform (`WebGL`, `Android`, `StandaloneOSX`, `iOS`; the name is the build target name, Addressables looks the bucket up by it). Buckets with the same name in different environments are different buckets with different ids.
 - **Release**: an immutable snapshot of a bucket (catalog + bundles). Every upload or promotion creates a new release.
 - **Badge**: a label on one release; the game asks for "the release with badge X". `live` is moved by hand (by the Chang/Content tooling) and is the badge every environment uses. `latest` is moved by CCD but is not used: after a promote its client-API lookup in the source bucket can break and it cannot be assigned by hand (#152).
@@ -60,7 +63,8 @@ The domain `kruchaang.win`, Pages and Access are in the Cloudflare account demoz
 The environment is used for:
 
 - **CCD content**: `Remote.LoadPath` is built from `{CcdManager.EnvironmentName}`, `{CcdManager.BucketId}` and `{CcdManager.Badge}`, evaluated at runtime. Addressables fills `CcdManager` from the content build only if it is not set yet, so `AppEnvironment` sets it first (bucket by platform, badge by environment). The bucket ids are in the same file;
-- **Unity Gaming Services** (Cloud Save, Remote Config): `ProjectInstaller` passes `AppEnvironment.Current` to `LogInController`, which calls `InitializationOptions.SetEnvironmentName` before `UnityServices.InitializeAsync`.
+- **Backend and games content**: `AppEnvironment.BackendUrl` (`dev-api.kruchaang.win` for `dev`, `api.kruchaang.win` for `staging`/`production`) and `AppEnvironment.ContentUrl` (`https://content.kruchaang.win/<env>/`);
+- **Unity Gaming Services** (Authentication, Remote Config): `ProjectInstaller` passes `AppEnvironment.Current` to `LogInController`, which calls `InitializationOptions.SetEnvironmentName` before `UnityServices.InitializeAsync`. Player profile, progress, minigame saves and entitlements are stored in the KruChaang backend, not Unity Cloud Save.
 
 The catalog and bundles are the same in every environment (the load path inside the catalog has the `{CcdManager.*}` placeholders), so a CCD release can be promoted from `dev` to `production` as is.
 
@@ -121,9 +125,9 @@ Use `--branch main` for production.
 ### Release flow
 
 1. **Version**: increment the version in **DMZ/Build Data Window** first. The remote catalog is named after `bundleVersion` (`catalog_<bundleVersion>.json`), and the content build does not run with the player build (`m_BuildAddressablesWithPlayerBuild` is 0), so the version must be final before the content is built.
-2. **Content**: with the WebGL build target, **Chang/Content/Build & Release to dev** (the same upload as Addressables Groups → Build → Build & Release; CCD `dev`). It then puts the dev `live` badge on the release it created and prints `ContentRelease: Build & Release WebGL done, release <id> (#<n>), badge live`. Nothing to commit.
+2. **Content**: with the WebGL build target, **Chang/Content/Build & Release to dev** (the same upload as Addressables Groups → Build → Build & Release; CCD `dev`). It then puts the dev `live` badge on the release it created and prints `ContentRelease: Build & Release WebGL done, release <id> (#<n>), badge live`. When learning content changed, also run **Chang/Content/Publish games content to dev** to update R2 `dev/<contentVersion>/` and `dev/manifest.json` (requires `rclone` and `Assets/Project/Scripts/Utilities/ChangExternal/r2_content_token.json`). Nothing to commit.
 3. **Client**: run **Chang/Build/WebGL Release**, deploy with `--branch dev`. Check on `dev.kruchaang.win`.
-4. **Promote to production** (always together with the client deploy): make sure the Editor is signed in to the Unity account (a 401 on Promote needs a sign-in and an Editor restart, see [Troubleshooting](#release-troubleshooting)), then confirm in Unity Cloud → CCD → `dev` → `WebGL` → Releases that dev's `live` release is the one just built (release number from the console line of step 2), because other sessions release to dev too. Then deploy **the same** `Builds/WebGL/Chang` folder checked on dev: `npx wrangler pages deploy Builds/WebGL/Chang --project-name kruchaang --branch main`. Right after Wrangler reports success run **Chang/Content/Promote dev to production (live)**: it promotes the CCD release from `dev` to `production` and puts the `live` badge on it. Then run the badge check from [Troubleshooting](#release-troubleshooting) for dev and production and open `kruchaang.win` (Play, guest, one lesson). The client holds local Addressables bundles (for example monoscripts) that the catalog of the same build references, so a new release needs its own client build; the deploy goes first because the promote takes seconds, so the window with a mismatch is the shortest. If the promote fails after the deploy, roll back the Pages deployment at once (step 5), fix the cause, then run the deploy and the promote again.
+4. **Promote to production** (always together with the client deploy): make sure the Editor is signed in to the Unity account (a 401 on Promote needs a sign-in and an Editor restart, see [Troubleshooting](#release-troubleshooting)), `rclone` is installed, and `r2_content_token.json` is present. Confirm in Unity Cloud → CCD → `dev` → `WebGL` → Releases that dev's `live` release is the one just built (release number from the console line of step 2), because other sessions release to dev too. Then deploy **the same** `Builds/WebGL/Chang` folder checked on dev: `npx wrangler pages deploy Builds/WebGL/Chang --project-name kruchaang --branch main`. Right after Wrangler reports success run **Chang/Content/Promote dev to production (live)**: it downloads `dev/manifest.json` and copies R2 `dev/<contentVersion>/` → `production/<contentVersion>/` (preserving older version folders), promotes the CCD release and moves the CCD `live` badge with a fresh token, and then updates `production/manifest.json` (`no-cache`). Then run the badge check from [Troubleshooting](#release-troubleshooting) for dev and production and open `kruchaang.win` (Play, guest, one lesson). The client holds local Addressables bundles (for example monoscripts) that the catalog of the same build references, so a new release needs its own client build; the deploy goes first because the promote takes seconds, so the window with a mismatch is the shortest. If the promote fails after the deploy, roll back the Pages deployment at once (step 5), fix the cause, then run the deploy and the promote again.
 5. **Rollback**: move the production `live` badge back to the previous release in CCD **and** roll back the client in Cloudflare (Workers & Pages → kruchaang → Deployments → **Rollback** on the previous production deployment), together. No rebuild.
 
 Keep the build folder (or a zip of it) until the release reaches production, because promotion means deploying the same files.
@@ -196,6 +200,7 @@ Each platform goes through `dev` → `production` on its own: Chang/Content and 
 - `PlayerBuildEnvironment` (a build preprocessor, `Assets/Project/Scripts/Editor/Build/`) writes the environment into `Assets/Resources/BuildInfo/AppEnvironment.txt` before every player build; `AppEnvironment` reads it at start. The file is generated and in `.gitignore` (the `BuildInfo` folder). A build started from the Build Profiles window gets `dev`;
 - the catalog name comes from the last content build of the platform (see [Content builds](#content-builds)), so run Build & Release with the Android target before the first Android build of a new version;
 - install on a device: `adb install -r "Builds/Android/Chang-<version>-<environment>.apk"`. The Unity log shows `AppEnvironment: <environment>, bucket Android <id>, badge <badge>`.
+- **Minigames WebView plugin:** `Assets/Plugins/Android/ChangGameWebView.androidlib` hosts minigames inside a full-screen WebView using `androidx.webkit:webkit` (origin-scoped `addWebMessageListener`, API 33+ `OnBackInvokedCallback` isolated in `Api33Back`, `onRenderProcessGone` recovery). `AndroidWebViewManifestPostprocessor` in `AndroidBuild.cs` sets `android:hardwareAccelerated="true"` on the generated Gradle manifest so WebGL renders inside the WebView.
 
 Release: Build & Release Android content to `dev` → test the `(dev)` APK → build the `(production)` APK from the same content build (no Build & Release in between) → **Promote dev to production (live)** → check the badges and the `(production)` APK. APK signing is set up (see [Android signing](#android-signing)); the store build (AAB, version code, Play App Signing) is not set up yet.
 
@@ -218,7 +223,7 @@ Every Android APK build type (`dev`, `staging`, `production`) is signed with the
 
 **Testing an environment:**
 
-- **Editor**: Chang/Environment → Dev / Staging / Production picks the environment for Play mode (accounts, Cloud Save, and CCD content). Remote content is loaded only with the Addressables Play Mode Script **Use Existing Build**, from the bucket of the active build target, so that platform's content must be released to that environment. With **Use Asset Database** the content comes from the project.
+- **Editor**: Chang/Environment → Dev / Staging / Production picks the environment for Play mode (accounts, backend API, games content, and CCD content). Remote content is loaded only with the Addressables Play Mode Script **Use Existing Build**, from the bucket of the active build target, so that platform's content must be released to that environment. With **Use Asset Database** the content comes from the project.
 - **Android device**: install the APK of that environment; dev and production APKs have the same bundle id, so one replaces the other (the player data in the cloud stays per environment).
 - **WebGL**: open `dev.` or `kruchaang.win`.
 
@@ -276,7 +281,7 @@ The start/loading screen fonts are made by `Tools/PageArt/fonts.sh`, see [Start 
 | Zenject 9.2.0 | DI |
 | UniTask | Async |
 | Addressables 2.9.1, CCD Management 3.0.3 | Remote content |
-| Authentication 3.6.0, Cloud Save 3.4.0 | Accounts and saves |
+| Authentication 3.6.0 | Accounts (player data lives in the KruChaang backend) |
 | DOTween / DOTweenPro | UI animation |
 | Odin Inspector | Editor tools |
 | SimpleLocalization | Localization |

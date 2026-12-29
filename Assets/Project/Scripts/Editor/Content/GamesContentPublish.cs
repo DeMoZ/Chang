@@ -371,6 +371,229 @@ namespace Chang.Editor.Content
             };
         }
 
+        public static RcloneCommand BuildManifestDownloadCommand(string rclonePath, string environment, string destinationPath, R2Token token)
+        {
+            return new RcloneCommand
+            {
+                FileName = rclonePath,
+                Arguments = new[]
+                {
+                    "copyto",
+                    $"{RemoteName}:{token.Bucket}/{environment}/{ManifestFileName}",
+                    Path.GetFullPath(destinationPath),
+                },
+                Environment = BuildRcloneEnvironment(token),
+            };
+        }
+
+        public static RcloneCommand BuildVersionPromoteCommand(string rclonePath, string fromEnvironment, string toEnvironment, string contentVersion, R2Token token)
+        {
+            return new RcloneCommand
+            {
+                FileName = rclonePath,
+                Arguments = new[]
+                {
+                    "copy",
+                    $"{RemoteName}:{token.Bucket}/{fromEnvironment}/{contentVersion}",
+                    $"{RemoteName}:{token.Bucket}/{toEnvironment}/{contentVersion}",
+                    "--ignore-existing",
+                    "--header-upload",
+                    $"Cache-Control: {ImmutableCacheControl}",
+                },
+                Environment = BuildRcloneEnvironment(token),
+            };
+        }
+
+        public static Result Promote(
+            string fromEnvironment,
+            string toEnvironment,
+            string tokenPath,
+            Func<RcloneCommand, RcloneResult> runner = null,
+            Func<string> rcloneLocator = null,
+            Func<DateTimeOffset> utcNow = null,
+            Action<string> log = null)
+        {
+            Result staged = StagePromoteVersion(fromEnvironment, toEnvironment, tokenPath, runner, rcloneLocator, log);
+            if (!staged.Success)
+            {
+                return staged;
+            }
+
+            return PublishPromotedManifest(toEnvironment, staged.ContentVersion, tokenPath, runner, rcloneLocator, utcNow, log);
+        }
+
+        public static Result StagePromoteVersion(
+            string fromEnvironment,
+            string toEnvironment,
+            string tokenPath,
+            Func<RcloneCommand, RcloneResult> runner = null,
+            Func<string> rcloneLocator = null,
+            Action<string> log = null)
+        {
+            if (string.IsNullOrWhiteSpace(fromEnvironment) || !EnvironmentRegex.IsMatch(fromEnvironment)
+                || string.IsNullOrWhiteSpace(toEnvironment) || !EnvironmentRegex.IsMatch(toEnvironment)
+                || string.Equals(fromEnvironment, toEnvironment, StringComparison.Ordinal))
+            {
+                return Failure("Invalid promote environments");
+            }
+
+            if (!TryLoadToken(tokenPath, out R2Token token, out string tokenError))
+            {
+                return Failure(tokenError);
+            }
+
+            string rclonePath = (rcloneLocator ?? (() => FindRclone()))();
+            if (string.IsNullOrWhiteSpace(rclonePath))
+            {
+                return Failure(MissingRcloneError());
+            }
+
+            runner ??= RunRclone;
+            string tempDownloadPath = Path.Combine(Path.GetTempPath(), $"chang-games-manifest-src-{Guid.NewGuid():N}.json");
+
+            try
+            {
+                log?.Invoke($"[{nameof(GamesContentPublish)}] [{nameof(StagePromoteVersion)}] Downloading {fromEnvironment}/{ManifestFileName} (bucket {token.Bucket})");
+                RcloneResult downloadResult = runner(BuildManifestDownloadCommand(rclonePath, fromEnvironment, tempDownloadPath, token));
+                if (!downloadResult.IsSuccess)
+                {
+                    string sanitized = SanitizeOutput(downloadResult.Output, token);
+                    string reason = downloadResult.IsTimeout
+                        ? "Manifest download timed out"
+                        : $"Manifest download failed (exit code {downloadResult.ExitCode})";
+                    return Failure(string.IsNullOrEmpty(sanitized) ? reason : $"{reason}: {sanitized}");
+                }
+
+                if (!File.Exists(tempDownloadPath))
+                {
+                    return Failure($"Downloaded manifest not found: {fromEnvironment}/{ManifestFileName}");
+                }
+
+                string contentVersion;
+                try
+                {
+                    using var stringReader = new StringReader(File.ReadAllText(tempDownloadPath, Encoding.UTF8));
+                    using var jsonReader = new JsonTextReader(stringReader) { DateParseHandling = DateParseHandling.None };
+                    if (JToken.ReadFrom(jsonReader) is not JObject manifestObj
+                        || !manifestObj.TryGetValue("contentVersion", StringComparison.Ordinal, out JToken versionToken)
+                        || versionToken.Type != JTokenType.String)
+                    {
+                        return Failure($"Missing contentVersion in {fromEnvironment}/{ManifestFileName}");
+                    }
+
+                    contentVersion = versionToken.Value<string>();
+                }
+                catch (JsonException)
+                {
+                    return Failure($"Invalid JSON in {fromEnvironment}/{ManifestFileName}");
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    return Failure($"Failed to read downloaded manifest: {fromEnvironment}/{ManifestFileName}");
+                }
+
+                if (string.IsNullOrWhiteSpace(contentVersion) || !ContentVersionRegex.IsMatch(contentVersion))
+                {
+                    return Failure($"Invalid contentVersion in {fromEnvironment}/{ManifestFileName}");
+                }
+
+                log?.Invoke($"[{nameof(GamesContentPublish)}] [{nameof(StagePromoteVersion)}] Copying {fromEnvironment}/{contentVersion} to {toEnvironment}/{contentVersion} (bucket {token.Bucket})");
+                RcloneResult copyResult = runner(BuildVersionPromoteCommand(rclonePath, fromEnvironment, toEnvironment, contentVersion, token));
+                if (!copyResult.IsSuccess)
+                {
+                    string sanitized = SanitizeOutput(copyResult.Output, token);
+                    string reason = copyResult.IsTimeout
+                        ? "Version promote copy timed out"
+                        : $"Version promote copy failed (exit code {copyResult.ExitCode})";
+                    return Failure(string.IsNullOrEmpty(sanitized) ? reason : $"{reason}: {sanitized}");
+                }
+
+                return new Result
+                {
+                    Success = true,
+                    ContentVersion = contentVersion,
+                    Bucket = token.Bucket,
+                    Environment = toEnvironment,
+                };
+            }
+            finally
+            {
+                TryDeleteFile(tempDownloadPath);
+            }
+        }
+
+        public static Result PublishPromotedManifest(
+            string toEnvironment,
+            string contentVersion,
+            string tokenPath,
+            Func<RcloneCommand, RcloneResult> runner = null,
+            Func<string> rcloneLocator = null,
+            Func<DateTimeOffset> utcNow = null,
+            Action<string> log = null)
+        {
+            if (string.IsNullOrWhiteSpace(toEnvironment) || !EnvironmentRegex.IsMatch(toEnvironment))
+            {
+                return Failure("Invalid target environment");
+            }
+
+            if (string.IsNullOrWhiteSpace(contentVersion) || !ContentVersionRegex.IsMatch(contentVersion))
+            {
+                return Failure("Invalid contentVersion");
+            }
+
+            if (!TryLoadToken(tokenPath, out R2Token token, out string tokenError))
+            {
+                return Failure(tokenError);
+            }
+
+            string rclonePath = (rcloneLocator ?? (() => FindRclone()))();
+            if (string.IsNullOrWhiteSpace(rclonePath))
+            {
+                return Failure(MissingRcloneError());
+            }
+
+            runner ??= RunRclone;
+            string tempUploadPath = Path.Combine(Path.GetTempPath(), $"chang-games-manifest-dst-{Guid.NewGuid():N}.json");
+
+            try
+            {
+                DateTimeOffset now = (utcNow ?? (() => DateTimeOffset.UtcNow))().ToUniversalTime();
+                string publishedAt = now.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+                try
+                {
+                    File.WriteAllText(tempUploadPath, BuildManifestJson(contentVersion, now), new UTF8Encoding(false));
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    return Failure($"Failed to write temporary manifest for {toEnvironment}/{ManifestFileName}");
+                }
+
+                log?.Invoke($"[{nameof(GamesContentPublish)}] [{nameof(PublishPromotedManifest)}] Uploading {toEnvironment}/{ManifestFileName} (version {contentVersion})");
+                RcloneResult uploadResult = runner(BuildManifestUploadCommand(rclonePath, tempUploadPath, toEnvironment, token));
+                if (!uploadResult.IsSuccess)
+                {
+                    string sanitized = SanitizeOutput(uploadResult.Output, token);
+                    string reason = uploadResult.IsTimeout
+                        ? "Manifest upload timed out"
+                        : $"Manifest upload failed (exit code {uploadResult.ExitCode})";
+                    return Failure(string.IsNullOrEmpty(sanitized) ? reason : $"{reason}: {sanitized}");
+                }
+
+                return new Result
+                {
+                    Success = true,
+                    ContentVersion = contentVersion,
+                    Bucket = token.Bucket,
+                    Environment = toEnvironment,
+                    PublishedAt = publishedAt,
+                };
+            }
+            finally
+            {
+                TryDeleteFile(tempUploadPath);
+            }
+        }
+
         public static string SanitizeOutput(string text, R2Token token)
         {
             if (string.IsNullOrEmpty(text) || token == null)
@@ -507,19 +730,7 @@ namespace Chang.Editor.Content
             }
             finally
             {
-                try
-                {
-                    if (File.Exists(tempManifestPath))
-                    {
-                        File.Delete(tempManifestPath);
-                    }
-                }
-                catch (IOException)
-                {
-                }
-                catch (UnauthorizedAccessException)
-                {
-                }
+                TryDeleteFile(tempManifestPath);
             }
 
             return new Result
@@ -657,6 +868,23 @@ namespace Chang.Editor.Content
             return RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
                 ? "rclone not found in PATH"
                 : "rclone not found in PATH or standard folders (/opt/homebrew/bin, /usr/local/bin, /usr/bin)";
+        }
+
+        private static void TryDeleteFile(string path)
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
         }
 
         private static Result Failure(string error)

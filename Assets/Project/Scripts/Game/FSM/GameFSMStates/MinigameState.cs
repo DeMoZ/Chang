@@ -45,16 +45,17 @@ namespace Chang.FSM
             if (entry == null)
             {
                 Debug.LogWarning($"[{nameof(MinigameState)}] [{nameof(EnterAsync)}] Game {Bus.MinigameId} is not in the catalog");
-                OnClosed(MainTabType.Games);
+                OnClosed(MainTabType.Games, false);
                 return;
             }
 
             _launchController.Launch(entry, OnClosed);
         }
 
-        private void OnClosed(MainTabType tab)
+        private void OnClosed(MainTabType tab, bool openGuestSignIn)
         {
             Bus.LobbyTab = tab;
+            Bus.OpenGuestSignIn = openGuestSignIn;
             OnStateResult.Invoke(StateType.Lobby);
         }
     }

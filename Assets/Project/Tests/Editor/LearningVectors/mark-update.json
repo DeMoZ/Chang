@@ -1,0 +1,276 @@
+{
+  "rule": "mark-update",
+  "version": 1,
+  "source": {
+    "repo": "DeMoZ/Chang",
+    "commit": "54cfdfbd5efd4696cf7f39e0a97b2574a7c688ab",
+    "files": [
+      "Docs/learning-logic.md",
+      "Assets/Project/Scripts/ProjectConstants.cs",
+      "Assets/Project/Scripts/Profile/VocabularyQuestLog.cs",
+      "Assets/Project/Scripts/Profile/SentenceQuestLog.cs",
+      "Assets/Project/Scripts/Profile/LogUnit.cs",
+      "Assets/Project/Scripts/Game/FSM/GameFSMStates/PagesState.cs",
+      "Assets/Project/Scripts/Game/FSM/PagesFSMStates/DemonstrationState.cs",
+      "Assets/Project/Scripts/Game/FSM/PagesFSMStates/SelectWordState.cs",
+      "Assets/Project/Scripts/Game/FSM/PagesFSMStates/MatchWordsState.cs",
+      "Assets/Project/Scripts/Game/FSM/PagesFSMStates/SentenceSelectWordState.cs"
+    ]
+  },
+  "cases": [
+    {
+      "name": "demonstration_from_zero",
+      "description": "Demonstration always counts as correct without hint and increments mark and sequence.",
+      "input": {
+        "questionKind": "demonstration",
+        "mark": 0,
+        "successSequence": 0,
+        "hintUsed": false,
+        "isCorrect": true
+      },
+      "expected": {
+        "mark": 1,
+        "successSequence": 1
+      }
+    },
+    {
+      "name": "demonstration_clamps_at_max",
+      "input": {
+        "questionKind": "demonstration",
+        "mark": 10,
+        "successSequence": 10,
+        "hintUsed": false,
+        "isCorrect": true
+      },
+      "expected": {
+        "mark": 10,
+        "successSequence": 10
+      }
+    },
+    {
+      "name": "select_word_correct_no_hint",
+      "input": {
+        "questionKind": "selectWord",
+        "mark": 3,
+        "successSequence": 2,
+        "hintUsed": false,
+        "isCorrect": true
+      },
+      "expected": {
+        "mark": 4,
+        "successSequence": 3
+      }
+    },
+    {
+      "name": "select_word_correct_with_hint_keeps_mark_increments_sequence",
+      "input": {
+        "questionKind": "selectWord",
+        "mark": 3,
+        "successSequence": 2,
+        "hintUsed": true,
+        "isCorrect": true
+      },
+      "expected": {
+        "mark": 3,
+        "successSequence": 3
+      }
+    },
+    {
+      "name": "select_word_correct_clamps_mark_and_sequence_at_ten",
+      "input": {
+        "questionKind": "selectWord",
+        "mark": 10,
+        "successSequence": 10,
+        "hintUsed": false,
+        "isCorrect": true
+      },
+      "expected": {
+        "mark": 10,
+        "successSequence": 10
+      }
+    },
+    {
+      "name": "select_word_wrong_decrements_by_three_resets_sequence",
+      "input": {
+        "questionKind": "selectWord",
+        "mark": 7,
+        "successSequence": 5,
+        "hintUsed": false,
+        "isCorrect": false
+      },
+      "expected": {
+        "mark": 4,
+        "successSequence": 0
+      }
+    },
+    {
+      "name": "select_word_wrong_with_hint_decrements_by_three_resets_sequence",
+      "input": {
+        "questionKind": "selectWord",
+        "mark": 5,
+        "successSequence": 4,
+        "hintUsed": true,
+        "isCorrect": false
+      },
+      "expected": {
+        "mark": 2,
+        "successSequence": 0
+      }
+    },
+    {
+      "name": "select_word_wrong_clamps_at_zero",
+      "input": {
+        "questionKind": "selectWord",
+        "mark": 2,
+        "successSequence": 3,
+        "hintUsed": false,
+        "isCorrect": false
+      },
+      "expected": {
+        "mark": 0,
+        "successSequence": 0
+      }
+    },
+    {
+      "name": "select_word_wrong_at_zero_stays_zero",
+      "input": {
+        "questionKind": "selectWord",
+        "mark": 0,
+        "successSequence": 0,
+        "hintUsed": false,
+        "isCorrect": false
+      },
+      "expected": {
+        "mark": 0,
+        "successSequence": 0
+      }
+    },
+    {
+      "name": "match_words_correct_keeps_mark_increments_sequence",
+      "description": "MatchWords always passes needIncrement=false, so a correct match leaves mark unchanged but increments successSequence.",
+      "input": {
+        "questionKind": "matchWords",
+        "mark": 4,
+        "successSequence": 1,
+        "hintUsed": false,
+        "isCorrect": true
+      },
+      "expected": {
+        "mark": 4,
+        "successSequence": 2
+      }
+    },
+    {
+      "name": "match_words_correct_clamps_sequence_at_ten",
+      "input": {
+        "questionKind": "matchWords",
+        "mark": 6,
+        "successSequence": 10,
+        "hintUsed": false,
+        "isCorrect": true
+      },
+      "expected": {
+        "mark": 6,
+        "successSequence": 10
+      }
+    },
+    {
+      "name": "match_words_wrong_decrements_by_three_resets_sequence",
+      "input": {
+        "questionKind": "matchWords",
+        "mark": 6,
+        "successSequence": 4,
+        "hintUsed": false,
+        "isCorrect": false
+      },
+      "expected": {
+        "mark": 3,
+        "successSequence": 0
+      }
+    },
+    {
+      "name": "match_words_wrong_clamps_at_zero",
+      "input": {
+        "questionKind": "matchWords",
+        "mark": 1,
+        "successSequence": 2,
+        "hintUsed": false,
+        "isCorrect": false
+      },
+      "expected": {
+        "mark": 0,
+        "successSequence": 0
+      }
+    },
+    {
+      "name": "sentence_select_word_correct_no_hint",
+      "input": {
+        "questionKind": "sentenceSelectWord",
+        "mark": 5,
+        "successSequence": 3,
+        "hintUsed": false,
+        "isCorrect": true
+      },
+      "expected": {
+        "mark": 6,
+        "successSequence": 4
+      }
+    },
+    {
+      "name": "sentence_select_word_correct_with_hint_keeps_mark_increments_sequence",
+      "input": {
+        "questionKind": "sentenceSelectWord",
+        "mark": 5,
+        "successSequence": 3,
+        "hintUsed": true,
+        "isCorrect": true
+      },
+      "expected": {
+        "mark": 5,
+        "successSequence": 4
+      }
+    },
+    {
+      "name": "sentence_select_word_wrong_decrements_by_three_resets_sequence",
+      "input": {
+        "questionKind": "sentenceSelectWord",
+        "mark": 8,
+        "successSequence": 6,
+        "hintUsed": false,
+        "isCorrect": false
+      },
+      "expected": {
+        "mark": 5,
+        "successSequence": 0
+      }
+    },
+    {
+      "name": "sentence_select_word_wrong_with_hint_decrements_by_three_resets_sequence",
+      "input": {
+        "questionKind": "sentenceSelectWord",
+        "mark": 2,
+        "successSequence": 7,
+        "hintUsed": true,
+        "isCorrect": false
+      },
+      "expected": {
+        "mark": 0,
+        "successSequence": 0
+      }
+    },
+    {
+      "name": "sentence_select_word_correct_clamps_mark_at_ten",
+      "input": {
+        "questionKind": "sentenceSelectWord",
+        "mark": 10,
+        "successSequence": 9,
+        "hintUsed": false,
+        "isCorrect": true
+      },
+      "expected": {
+        "mark": 10,
+        "successSequence": 10
+      }
+    }
+  ]
+}

@@ -1,0 +1,419 @@
+{
+  "rule": "guest-merge",
+  "version": 1,
+  "source": {
+    "repo": "DeMoZ/Chang",
+    "commit": "54cfdfbd5efd4696cf7f39e0a97b2574a7c688ab",
+    "files": [
+      "Assets/Project/Scripts/ProjectConstants.cs",
+      "Assets/Project/Scripts/Profile/PlayerDataMerge.cs",
+      "Assets/Project/Scripts/Profile/VocabularyQuestLog.cs",
+      "Assets/Project/Scripts/Profile/SentenceQuestLog.cs"
+    ]
+  },
+  "cases": [
+    {
+      "name": "guest_newer_higher_mark_wins",
+      "input": {
+        "account": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 2,
+            "successSequence": 1,
+            "utcTime": "2026-01-02T10:00:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true }
+            ]
+          }
+        ],
+        "guest": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 4,
+            "successSequence": 3,
+            "utcTime": "2026-01-02T10:05:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:05:00.000Z", "isCorrect": true }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "logs": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 4,
+            "successSequence": 3,
+            "utcTime": "2026-01-02T10:05:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:05:00.000Z", "isCorrect": true }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "guest_newer_equal_mark_wins",
+      "input": {
+        "account": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 4,
+            "successSequence": 1,
+            "utcTime": "2026-01-02T10:00:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true }
+            ]
+          }
+        ],
+        "guest": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 4,
+            "successSequence": 2,
+            "utcTime": "2026-01-02T10:05:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:05:00.000Z", "isCorrect": true }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "logs": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 4,
+            "successSequence": 2,
+            "utcTime": "2026-01-02T10:05:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:05:00.000Z", "isCorrect": true }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "guest_newer_lower_mark_keeps_account_mark",
+      "input": {
+        "account": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 7,
+            "successSequence": 5,
+            "utcTime": "2026-01-02T10:00:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true }
+            ]
+          }
+        ],
+        "guest": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 4,
+            "successSequence": 0,
+            "utcTime": "2026-01-02T10:10:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:10:00.000Z", "isCorrect": false }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "logs": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 7,
+            "successSequence": 5,
+            "utcTime": "2026-01-02T10:00:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:10:00.000Z", "isCorrect": false }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "guest_older_higher_mark_keeps_account",
+      "input": {
+        "account": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 3,
+            "successSequence": 1,
+            "utcTime": "2026-01-02T10:10:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:10:00.000Z", "isCorrect": false }
+            ]
+          }
+        ],
+        "guest": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 8,
+            "successSequence": 6,
+            "utcTime": "2026-01-02T10:00:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "logs": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 3,
+            "successSequence": 1,
+            "utcTime": "2026-01-02T10:10:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:10:00.000Z", "isCorrect": false }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "equal_time_higher_mark_keeps_account",
+      "input": {
+        "account": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 3,
+            "successSequence": 1,
+            "utcTime": "2026-01-02T10:00:00.500Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:00:00.500Z", "isCorrect": true }
+            ]
+          }
+        ],
+        "guest": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 6,
+            "successSequence": 4,
+            "utcTime": "2026-01-02T10:00:00.500999Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:00:00.500999Z", "isCorrect": true }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "logs": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 3,
+            "successSequence": 1,
+            "utcTime": "2026-01-02T10:00:00.500Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:00:00.500Z", "isCorrect": true }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "account_only_guest_only_and_shared_sorted_by_key",
+      "input": {
+        "account": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 5,
+            "successSequence": 3,
+            "utcTime": "2026-01-02T10:00:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true }
+            ]
+          },
+          {
+            "key": "Thai/Vocabulary/Fruits/Banana",
+            "mark": 2,
+            "successSequence": 1,
+            "utcTime": "2026-01-02T09:00:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T09:00:00.000Z", "isCorrect": true }
+            ]
+          }
+        ],
+        "guest": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Apple",
+            "mark": 1,
+            "successSequence": 1,
+            "utcTime": "2026-01-02T11:00:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T11:00:00.000Z", "isCorrect": true }
+            ]
+          },
+          {
+            "key": "Thai/Vocabulary/Fruits/Banana",
+            "mark": 3,
+            "successSequence": 2,
+            "utcTime": "2026-01-02T11:05:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T11:05:00.000Z", "isCorrect": true }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "logs": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Apple",
+            "mark": 1,
+            "successSequence": 1,
+            "utcTime": "2026-01-02T11:00:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T11:00:00.000Z", "isCorrect": true }
+            ]
+          },
+          {
+            "key": "Thai/Vocabulary/Fruits/Banana",
+            "mark": 3,
+            "successSequence": 2,
+            "utcTime": "2026-01-02T11:05:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T09:00:00.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T11:05:00.000Z", "isCorrect": true }
+            ]
+          },
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 5,
+            "successSequence": 3,
+            "utcTime": "2026-01-02T10:00:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty_account_takes_guest_logs",
+      "input": {
+        "account": [],
+        "guest": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 2,
+            "successSequence": 2,
+            "utcTime": "2026-01-02T10:00:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T09:59:00.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "logs": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 2,
+            "successSequence": 2,
+            "utcTime": "2026-01-02T10:00:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T09:59:00.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty_guest_keeps_account_logs",
+      "input": {
+        "account": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 5,
+            "successSequence": 4,
+            "utcTime": "2026-01-02T10:00:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true }
+            ]
+          }
+        ],
+        "guest": []
+      },
+      "expected": {
+        "logs": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 5,
+            "successSequence": 4,
+            "utcTime": "2026-01-02T10:00:00.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:00:00.000Z", "isCorrect": true }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "merged_answers_deduplicated_and_trimmed_to_ten",
+      "input": {
+        "account": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 6,
+            "successSequence": 3,
+            "utcTime": "2026-01-02T10:00:07.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:00:01.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:00:02.000Z", "isCorrect": false },
+              { "utcTime": "2026-01-02T10:00:03.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:00:04.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:00:05.000Z", "isCorrect": false },
+              { "utcTime": "2026-01-02T10:00:06.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:00:07.000Z", "isCorrect": true }
+            ]
+          }
+        ],
+        "guest": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 4,
+            "successSequence": 0,
+            "utcTime": "2026-01-02T10:00:12.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:00:06.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:00:08.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:00:09.000Z", "isCorrect": false },
+              { "utcTime": "2026-01-02T10:00:10.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:00:11.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:00:12.000Z", "isCorrect": false }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "logs": [
+          {
+            "key": "Thai/Vocabulary/Fruits/Mango",
+            "mark": 6,
+            "successSequence": 3,
+            "utcTime": "2026-01-02T10:00:07.000Z",
+            "answers": [
+              { "utcTime": "2026-01-02T10:00:03.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:00:04.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:00:05.000Z", "isCorrect": false },
+              { "utcTime": "2026-01-02T10:00:06.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:00:07.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:00:08.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:00:09.000Z", "isCorrect": false },
+              { "utcTime": "2026-01-02T10:00:10.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:00:11.000Z", "isCorrect": true },
+              { "utcTime": "2026-01-02T10:00:12.000Z", "isCorrect": false }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

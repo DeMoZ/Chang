@@ -72,11 +72,24 @@ namespace Chang.Profile
                 }
                 else
                 {
+                    if (guestLog != null)
+                    {
+                        guestLog.UtcTime = UtcMillis(guestLog.UtcTime);
+                    }
+
                     account.Log[key] = guestLog;
                 }
             }
 
-            account.SetTime(Max(account.UtcTime, guest.UtcTime));
+            foreach (T log in account.Log.Values)
+            {
+                if (log != null)
+                {
+                    log.UtcTime = UtcMillis(log.UtcTime);
+                }
+            }
+
+            account.SetTime(Max(UtcMillis(account.UtcTime), UtcMillis(guest.UtcTime)));
             return account;
         }
 
@@ -86,16 +99,23 @@ namespace Chang.Profile
         /// </summary>
         public static void MergeQuestLog<T>(T account, T guest) where T : IQuestLog
         {
-            if (guest.UtcTime > account.UtcTime && guest.Mark >= account.Mark)
+            DateTime accountMs = UtcMillis(account.UtcTime);
+            DateTime guestMs = UtcMillis(guest.UtcTime);
+            if (guestMs > accountMs && guest.Mark >= account.Mark)
             {
                 account.Mark = guest.Mark;
                 account.SuccessSequence = guest.SuccessSequence;
-                account.UtcTime = guest.UtcTime;
+                account.UtcTime = guestMs;
+            }
+            else
+            {
+                account.UtcTime = accountMs;
             }
 
             IEnumerable<LogUnit> units = (account.Log ?? Enumerable.Empty<LogUnit>())
                 .Concat(guest.Log ?? Enumerable.Empty<LogUnit>())
                 .Where(unit => unit != null)
+                .Select(unit => new LogUnit(UtcMillis(unit.UtcTime), unit.IsCorrect, unit.NeedIncrementMark))
                 .GroupBy(unit => (unit.UtcTime, unit.IsCorrect))
                 .Select(group => group.First())
                 .OrderBy(unit => unit.UtcTime)

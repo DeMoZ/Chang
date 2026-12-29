@@ -137,6 +137,41 @@ namespace Chang.FSM
             await _pagesContentProvider.PreloadWordsContentAsync(words, _profileService.ProfileData.NativeLanguage, progress, ct);
         }
 
+        public static List<int> GetHiddenWordIndices(IReadOnlyList<int> displayIndices, float sentenceMark)
+        {
+            var hidden = new List<int>();
+            if (displayIndices == null)
+            {
+                return hidden;
+            }
+
+            for (int i = 0; i < displayIndices.Count; i++)
+            {
+                if (displayIndices[i] <= sentenceMark)
+                {
+                    hidden.Add(i);
+                }
+            }
+
+            return hidden;
+        }
+
+        public static bool ShouldIncrementMark(ChangTypes pageType, bool isHintUsed)
+        {
+            switch (pageType)
+            {
+                case ChangTypes.DemonstrationWord:
+                    return true;
+                case ChangTypes.MatchWords:
+                    return false;
+                case ChangTypes.SelectWord:
+                case ChangTypes.SentenceSelectWords:
+                    return !isHintUsed;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(pageType), pageType, null);
+            }
+        }
+
         private void InitSentenceQuest(IQuestion sQuest)
         {
             if (sQuest is SentenceSelectWords sSelectWords)
@@ -153,9 +188,12 @@ namespace Chang.FSM
                 sSelectWords.DisplayWordsKeys = new List<string>();
                 sSelectWords.MixWordsKeys = new List<string>();
                 // words with display index within the sentence mark are hidden and go to the mix
-                foreach (SentenceWord sWord in sSelectWords.Sentence.SentenceWords)
+                var displayIndices = sSelectWords.Sentence.SentenceWords.Select(w => w.DisplayIndex).ToList();
+                var hiddenIndices = new HashSet<int>(GetHiddenWordIndices(displayIndices, sentenceMark));
+                for (int i = 0; i < sSelectWords.Sentence.SentenceWords.Count; i++)
                 {
-                    if (sWord.DisplayIndex <= sentenceMark)
+                    SentenceWord sWord = sSelectWords.Sentence.SentenceWords[i];
+                    if (hiddenIndices.Contains(i))
                     {
                         sSelectWords.DisplayWordsKeys.Add(EmptyWordKey);
                         sSelectWords.MixWordsKeys.Add(sWord.WordKey);
@@ -368,7 +406,7 @@ namespace Chang.FSM
             var isCorrectColor = isCorrect ? "Yellow" : "Red";
             Debug.Log(
                 $"The answer is <color={isCorrectColor}>{isCorrect}</color>; {_pagesBus.QuestionResult.Presentation}");
-            var needIncrement = !_pagesBus.QuestionResult.IsHintUsed;
+            var needIncrement = ShouldIncrementMark(_pagesFsm.CurrentStateType, _pagesBus.QuestionResult.IsHintUsed);
             _profileService.AddVocabularyLog(_pagesBus.QuestionResult.Key, isCorrect, needIncrement);
 
             if (!isCorrect)
@@ -400,9 +438,10 @@ namespace Chang.FSM
                 throw new NullReferenceException($"{nameof(MatchWordsResult)} is null");
             }
 
+            bool needIncrement = ShouldIncrementMark(ChangTypes.MatchWords, false);
             foreach (WordResult result in stateResult.WordResults)
             {
-                _profileService.AddVocabularyLog(result.Key, result.IsCorrect, false);
+                _profileService.AddVocabularyLog(result.Key, result.IsCorrect, needIncrement);
                 AddWordToLessonLog(result);
             }
 
@@ -425,7 +464,7 @@ namespace Chang.FSM
                 throw new NullReferenceException($"{nameof(MatchWordsResult)} is null");
             }
 
-            bool needIncrement = !_pagesBus.QuestionResult.IsHintUsed;
+            bool needIncrement = ShouldIncrementMark(ChangTypes.SentenceSelectWords, _pagesBus.QuestionResult.IsHintUsed);
 
             if (stateResult.Info[2] is List<WordResult> vocabularyResults)
             {

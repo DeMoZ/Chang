@@ -1,0 +1,130 @@
+{
+  "rule": "sentence-check",
+  "version": 1,
+  "source": {
+    "repo": "DeMoZ/Chang",
+    "commit": "54cfdfbd5efd4696cf7f39e0a97b2574a7c688ab",
+    "files": [
+      "Docs/learning-logic.md",
+      "Assets/Project/Scripts/Game/FSM/PagesFSMStates/SentenceSelectWordState.cs",
+      "Assets/Project/Scripts/Game/FSM/GameFSMStates/PagesState.cs"
+    ]
+  },
+  "cases": [
+    {
+      "name": "all_correct",
+      "input": {
+        "expected": [
+          { "key": "Thai/Vocabulary/Mix/No", "learnWord": "ไม่" },
+          { "key": "Thai/Vocabulary/Mix/Put", "learnWord": "ใส่" },
+          { "key": "Thai/Vocabulary/Mix/Sugar", "learnWord": "น้ำตาล" }
+        ],
+        "placed": [
+          { "key": "Thai/Vocabulary/Mix/No", "learnWord": "ไม่" },
+          { "key": "Thai/Vocabulary/Mix/Put", "learnWord": "ใส่" },
+          { "key": "Thai/Vocabulary/Mix/Sugar", "learnWord": "น้ำตาล" }
+        ]
+      },
+      "expected": {
+        "isCorrect": true,
+        "wrongWordKeys": []
+      }
+    },
+    {
+      "name": "same_spelling_different_key_is_correct",
+      "description": "Chang compares learnWord spelling, not keys, so a different word entry with the same spelling is not a mistake.",
+      "input": {
+        "expected": [
+          { "key": "Thai/Vocabulary/Mix/No_A", "learnWord": "ไม่" },
+          { "key": "Thai/Vocabulary/Mix/Sugar", "learnWord": "น้ำตาล" }
+        ],
+        "placed": [
+          { "key": "Thai/Vocabulary/Mix/No_B", "learnWord": "ไม่" },
+          { "key": "Thai/Vocabulary/Mix/Sugar", "learnWord": "น้ำตาล" }
+        ]
+      },
+      "expected": {
+        "isCorrect": true,
+        "wrongWordKeys": []
+      }
+    },
+    {
+      "name": "one_misplaced_word_records_expected_and_placed_keys",
+      "input": {
+        "expected": [
+          { "key": "Thai/Vocabulary/Mix/No", "learnWord": "ไม่" },
+          { "key": "Thai/Vocabulary/Mix/Put", "learnWord": "ใส่" },
+          { "key": "Thai/Vocabulary/Mix/Sugar", "learnWord": "น้ำตาล" }
+        ],
+        "placed": [
+          { "key": "Thai/Vocabulary/Mix/No", "learnWord": "ไม่" },
+          { "key": "Thai/Vocabulary/Mix/Put", "learnWord": "ใส่" },
+          { "key": "Thai/Vocabulary/Mix/Salt", "learnWord": "เกลือ" }
+        ]
+      },
+      "expected": {
+        "isCorrect": false,
+        "wrongWordKeys": [
+          "Thai/Vocabulary/Mix/Sugar",
+          "Thai/Vocabulary/Mix/Salt"
+        ]
+      }
+    },
+    {
+      "name": "two_words_swapped_records_each_pair_without_dedup",
+      "input": {
+        "expected": [
+          { "key": "A", "learnWord": "a" },
+          { "key": "B", "learnWord": "b" },
+          { "key": "C", "learnWord": "c" }
+        ],
+        "placed": [
+          { "key": "A", "learnWord": "a" },
+          { "key": "C", "learnWord": "c" },
+          { "key": "B", "learnWord": "b" }
+        ]
+      },
+      "expected": {
+        "isCorrect": false,
+        "wrongWordKeys": ["B", "C", "C", "B"]
+      }
+    },
+    {
+      "name": "all_wrong_with_distractors",
+      "input": {
+        "expected": [
+          { "key": "A", "learnWord": "a" },
+          { "key": "B", "learnWord": "b" },
+          { "key": "C", "learnWord": "c" }
+        ],
+        "placed": [
+          { "key": "X", "learnWord": "x" },
+          { "key": "Y", "learnWord": "y" },
+          { "key": "Z", "learnWord": "z" }
+        ]
+      },
+      "expected": {
+        "isCorrect": false,
+        "wrongWordKeys": ["A", "X", "B", "Y", "C", "Z"]
+      }
+    },
+    {
+      "name": "single_word_wrong",
+      "input": {
+        "expected": [
+          { "key": "Thai/Vocabulary/Fruits/Mango", "learnWord": "มะม่วง" }
+        ],
+        "placed": [
+          { "key": "Thai/Vocabulary/Fruits/Banana", "learnWord": "กล้วย" }
+        ]
+      },
+      "expected": {
+        "isCorrect": false,
+        "wrongWordKeys": [
+          "Thai/Vocabulary/Fruits/Mango",
+          "Thai/Vocabulary/Fruits/Banana"
+        ]
+      }
+    }
+  ]
+}

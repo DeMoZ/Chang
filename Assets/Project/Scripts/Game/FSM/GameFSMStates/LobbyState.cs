@@ -83,10 +83,12 @@ namespace Chang.FSM
                 _loadingUiController = null;
             }
 
-            if (Bus.LobbyTab != MainTabType.None)
+            if (Bus.LobbyTab != MainTabType.None || Bus.OpenGuestSignIn)
             {
-                _lobbyController.SetTab(Bus.LobbyTab);
+                MainTabType tab = Bus.LobbyTab != MainTabType.None ? Bus.LobbyTab : MainTabType.Profile;
+                _lobbyController.ReturnToTab(tab, Bus.OpenGuestSignIn);
                 Bus.LobbyTab = MainTabType.None;
+                Bus.OpenGuestSignIn = false;
             }
 
             _lobbyController.Enter();

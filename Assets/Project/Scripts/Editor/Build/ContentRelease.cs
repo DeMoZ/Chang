@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Chang.Editor.Content;
 using Chang.Resources;
 using UnityEditor;
 using UnityEditor.AddressableAssets.Build;
@@ -23,6 +25,8 @@ namespace Chang.Editor.Build
     {
         private const string Root = "Chang/Content/";
         private const string ServicesUrl = "https://services.unity.com";
+
+        private static bool _isPromoting;
 
         [MenuItem(Root + "Build & Release to dev")]
         private static async void BuildAndRelease()
@@ -89,12 +93,54 @@ namespace Chang.Editor.Build
             string platform = EditorUserBuildSettings.activeBuildTarget.ToString();
             string log = $"{nameof(ContentRelease)}: promote {platform} {from} → {to}";
 
+            if (_isPromoting)
+            {
+                Debug.LogWarning($"{log}: promote is already running");
+                return;
+            }
+
+            _isPromoting = true;
             try
             {
                 if (!AppEnvironment.TryGetCcd(from, platform, out string fromBucket, out string fromBadge)
                     || !AppEnvironment.TryGetCcd(to, platform, out string toBucket, out string toBadge))
                 {
                     Debug.LogError($"{log}: no {platform} bucket in {nameof(AppEnvironment)}");
+                    return;
+                }
+
+                string tokenPath = GamesContentPublish.DefaultTokenPath;
+                if (!GamesContentPublish.TryLoadToken(tokenPath, out _, out string tokenError))
+                {
+                    Debug.LogError($"{log}: R2 games content promote aborted before CCD promote: {tokenError}");
+                    return;
+                }
+
+                string rclonePath = GamesContentPublish.FindRclone();
+                if (string.IsNullOrEmpty(rclonePath))
+                {
+                    Debug.LogError($"{log}: R2 games content promote aborted before CCD promote: rclone not found");
+                    return;
+                }
+
+                var stageLogs = new List<string>();
+                GamesContentPublish.Result staged = await Task.Run(() => GamesContentPublish.StagePromoteVersion(
+                    from,
+                    to,
+                    tokenPath,
+                    rcloneLocator: () => rclonePath,
+                    log: message =>
+                    {
+                        lock (stageLogs)
+                        {
+                            stageLogs.Add(message);
+                        }
+                    }));
+
+                FlushLogs(stageLogs);
+                if (!staged.Success)
+                {
+                    Debug.LogError($"{log} failed while staging R2 games content (neither CCD nor R2 manifest changed): {staged.Error}");
                     return;
                 }
 
@@ -120,12 +166,49 @@ namespace Chang.Editor.Build
 
                 await AssignBadge(ccd, toEnvironmentId, toBucket, toBadge, release.releaseid, token);
 
+                var manifestLogs = new List<string>();
+                GamesContentPublish.Result manifestResult = await Task.Run(() => GamesContentPublish.PublishPromotedManifest(
+                    to,
+                    staged.ContentVersion,
+                    tokenPath,
+                    rcloneLocator: () => rclonePath,
+                    log: message =>
+                    {
+                        lock (manifestLogs)
+                        {
+                            manifestLogs.Add(message);
+                        }
+                    }));
+
+                FlushLogs(manifestLogs);
+                if (!manifestResult.Success)
+                {
+                    Debug.LogError($"{log}: CCD badge {toBadge} MOVED to {release.releaseid} (#{release.releasenum}), " +
+                                   $"and R2 {to}/{staged.ContentVersion} is staged, but updating R2 {to}/manifest.json FAILED: {manifestResult.Error}");
+                    return;
+                }
+
                 Debug.Log($"{log}: done, release {fromBadge} {badge.releaseid} (#{badge.releasenum}) → " +
-                          $"{release.releaseid} (#{release.releasenum}), badge {toBadge}");
+                          $"{release.releaseid} (#{release.releasenum}), badge {toBadge}, R2 content {manifestResult.ContentVersion} ({manifestResult.PublishedAt})");
             }
             catch (Exception e)
             {
                 Debug.LogError($"{log} failed: {e.Message}");
+            }
+            finally
+            {
+                _isPromoting = false;
+            }
+        }
+
+        private static void FlushLogs(List<string> logs)
+        {
+            lock (logs)
+            {
+                foreach (string line in logs)
+                {
+                    Debug.Log(line);
+                }
             }
         }
 
