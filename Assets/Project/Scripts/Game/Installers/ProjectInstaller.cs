@@ -29,6 +29,8 @@ namespace Chang
 
             Container.BindInterfacesAndSelfTo<AuthorizationService>().AsSingle();
             Container.BindInterfacesAndSelfTo<ProfileService>().AsSingle();
+            Container.Bind<StoreLinksConfig>().FromInstance(StoreLinksConfig.Load() ?? ScriptableObject.CreateInstance<StoreLinksConfig>()).AsSingle();
+            Container.BindInterfacesAndSelfTo<BuildVersionCheckService>().AsSingle();
             Container.Bind<LanguagesConfig>().FromScriptableObjectResource(LanguagesConfig.ResourcePath).AsSingle();
             Container.BindInterfacesAndSelfTo<LocalizationService>().AsSingle();
         }

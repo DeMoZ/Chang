@@ -26,7 +26,7 @@ flowchart LR
 | Scene | What it does |
 |---|---|
 | **Bootstrap** | The first `SceneContext` creates the `ProjectContext` (`Assets/Resources/ProjectContext.prefab`). PopupManager, LogIn, BuildVersion and SafeArea survive scene changes through `PersistentObject` (`DontDestroyOnLoad`). `Bootstrap.cs` loads Reboot right away. |
-| **Reboot** | `Reboot.LoadingSequenceAsync` shows the loading UI, downloads the `Base` label (`AddressablesDownloader.PreloadAtGameStartAsync`), calls `AuthorizationService.AuthenticateAsync()` and loads Game. On an error it shows a `RetryPopup`. |
+| **Reboot** | `Reboot.LoadingSequenceAsync` shows the loading UI, checks `version.json` on mobile players via `BuildVersionCheckService.CheckAsync` (blocking with an update popup on mismatch), downloads the `Base` label (`AddressablesDownloader.PreloadAtGameStartAsync`), calls `AuthorizationService.AuthenticateAsync()` and loads Game. On an error it shows a `RetryPopup`. |
 | **Game** | `Game.cs` starts `GameFSM`. On logout or when re-authentication is required, it goes back to Reboot (the `_isRebooting` flag prevents a double reboot). |
 | **UITest** | UI sandbox with no `SceneContext`. Not in the build. |
 
@@ -36,7 +36,7 @@ Installers live in `Scripts/Game/Installers/`. Every binding is `AsSingle`. Sign
 
 | Installer | Context | Binds |
 |---|---|---|
-| `ProjectInstaller` | ProjectContext (lives for the whole app) | `ErrorHandler`, `EditorRestartTrigger` (Editor only), `MainScreenBus`, `AddressablesAssetManager` (as `IResourcesManager`), `AddressablesDownloader`, `PlayerProfile`, `AuthorizationService`, `ProfileService`, `LocalizationService`, `LanguagesConfig`, `PopupManager` (found in the scene), LogIn MVC |
+| `ProjectInstaller` | ProjectContext (lives for the whole app) | `ErrorHandler`, `EditorRestartTrigger` (Editor only), `MainScreenBus`, `AddressablesAssetManager` (as `IResourcesManager`), `AddressablesDownloader`, `PlayerProfile`, `AuthorizationService`, `ProfileService`, `StoreLinksConfig`, `BuildVersionCheckService`, `LocalizationService`, `LanguagesConfig`, `PopupManager` (found in the scene), LogIn MVC |
 | `BootstrapInstaller` | Bootstrap | `Bootstrap` |
 | `RebootInstaller` | Reboot | `Reboot` |
 | `GameInstaller` | Game | `Game`, `GameFSM`, `GameBus`, `RepetitionService`, `RepetitionLessonBuilder`, `SectionSortService`, `WordPathHelper`, `ScreenManager`, `RepetitionConfig`, every View (as `[SerializeField]` scene references) and every screen controller |

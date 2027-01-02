@@ -5,6 +5,7 @@ using Chang.Services;
 using Cysharp.Threading.Tasks;
 using DMZ.DebugSystem;
 using Popup;
+using UnityEngine;
 using UnityEngine.SceneManagement;
 using Zenject;
 
@@ -14,16 +15,23 @@ namespace Chang
     {
         private readonly AddressablesDownloader _assetDownloader;
         private readonly AuthorizationService _authorizationService;
+        private readonly BuildVersionCheckService _buildVersionCheckService;
         private readonly PopupManager _popupManager;
 
         private CancellationTokenSource _cts;
         private PopupController<RetryPopupModel> _retryPopupController;
+        private PopupController<UpdatePopupModel> _updatePopupController;
 
         [Inject]
-        public Reboot(AddressablesDownloader addressablesDownloader, AuthorizationService authorizationService, PopupManager popupManager)
+        public Reboot(
+            AddressablesDownloader addressablesDownloader,
+            AuthorizationService authorizationService,
+            BuildVersionCheckService buildVersionCheckService,
+            PopupManager popupManager)
         {
             _assetDownloader = addressablesDownloader;
             _authorizationService = authorizationService;
+            _buildVersionCheckService = buildVersionCheckService;
             _popupManager = popupManager;
         }
 
@@ -37,6 +45,7 @@ namespace Chang
             _cts?.Cancel();
             _cts?.Dispose();
             CloseRetryPopup();
+            CloseUpdatePopup();
         }
 
         public async UniTaskVoid LoadingSequenceAsync()
@@ -54,7 +63,14 @@ namespace Chang
                 var loadingUiController = _popupManager.ShowLoadingUi(loadingModel);
                 loadingUiController.SimulateProgress(2f, from: 0, to: 0.1f).Forget();
 
-                //0 *skip for now download game settings from unity cloud ? Without authorization?
+                BuildVersionCheckResult versionCheck = await _buildVersionCheckService.CheckAsync(_cts.Token);
+                if (versionCheck.IsMismatch)
+                {
+                    loadingUiController.SetPercents(0);
+                    _popupManager.ShowLoadingUi(new LoadingUiModel(LoadingElements.Background));
+                    ShowUpdatePopup(versionCheck.StoreUrl);
+                    return;
+                }
 
                 //1 download addressables Base
 
@@ -102,6 +118,37 @@ namespace Chang
 
             _popupManager.DisposePopup(_retryPopupController);
             _retryPopupController = null;
+        }
+
+        private void ShowUpdatePopup(string storeUrl)
+        {
+            CloseUpdatePopup();
+
+            var model = new UpdatePopupModel
+            {
+                HasStoreUrl = !string.IsNullOrEmpty(storeUrl),
+            };
+            model.LabelText.Value = LocalizationService.Localize(
+                "Lobby.Popup.Update.Message",
+                "A new version of KruChaang is available. Please update the app to continue.");
+
+            if (model.HasStoreUrl)
+            {
+                model.OnUpdateClicked += () => Application.OpenURL(storeUrl);
+            }
+
+            _updatePopupController = _popupManager.ShowUpdatePopup(model);
+        }
+
+        private void CloseUpdatePopup()
+        {
+            if (_updatePopupController == null)
+            {
+                return;
+            }
+
+            _popupManager.DisposePopup(_updatePopupController);
+            _updatePopupController = null;
         }
     }
 }
