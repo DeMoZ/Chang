@@ -33,6 +33,7 @@ namespace Chang.Services.Auth
         }
 
         /// <summary>Called on the Android main thread; the awaiting code continues on the Unity thread (its synchronization context).</summary>
+        [UnityEngine.Scripting.Preserve]
         private class Callback : AndroidJavaProxy
         {
             private readonly TaskCompletionSource<string> _tcs;
@@ -43,10 +44,13 @@ namespace Chang.Services.Auth
             }
 
             // ReSharper disable InconsistentNaming: called from Java
+            [UnityEngine.Scripting.Preserve]
             public void onSuccess(string idToken) => _tcs.TrySetResult(idToken);
 
+            [UnityEngine.Scripting.Preserve]
             public void onCanceled() => _tcs.TrySetResult(null);
 
+            [UnityEngine.Scripting.Preserve]
             public void onError(string message) => _tcs.TrySetException(new GoogleSignInException(message));
             // ReSharper restore InconsistentNaming
         }
